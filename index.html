@@ -1,0 +1,5295 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>時光對話簿</title>
+
+  <!-- 載入優雅的繁體中文襯線體 Noto Serif TC 與輔助無襯線體 Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400&family=Noto+Serif+TC:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==========================================================================
+       1. 全域設計變數 (:root)
+       ========================================================================== */
+    :root {
+      --bg-outer: #12100e;
+      --bg-primary: #1a1816;
+      --bg-secondary: #231f1d;
+
+      --text-primary: #e8dfd1;
+      --text-secondary: #c9b8a3;
+      --text-muted: rgba(201, 184, 163, 0.45);
+
+      --border-subtle: rgba(232, 223, 209, 0.16);
+      --border-accent: rgba(232, 223, 209, 0.42);
+
+      --font-serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+      --font-sans: "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
+
+      --transition-slow: 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      --transition-base: 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ==========================================================================
+       2. 基礎重置與桌面置中手機框架
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-outer);
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .app-viewport {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      max-height: 932px;
+      background: radial-gradient(circle at 50% 32%, var(--bg-secondary) 0%, var(--bg-primary) 72%);
+      overflow: hidden;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.72);
+    }
+
+    @media (min-width: 431px) {
+      .app-viewport {
+        height: min(100dvh, 880px);
+        border: 1px solid rgba(232, 223, 209, 0.08);
+        border-radius: 6px;
+      }
+    }
+
+    .paper-grain-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0.055;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    .inner-frame-border {
+      position: absolute;
+      inset: 16px;
+      border: 1px solid rgba(232, 223, 209, 0.09);
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    .inner-frame-border::before,
+    .inner-frame-border::after {
+      content: "";
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-color: rgba(232, 223, 209, 0.25);
+      border-style: solid;
+    }
+    .inner-frame-border::before {
+      top: -1px;
+      left: -1px;
+      border-width: 1px 0 0 1px;
+    }
+    .inner-frame-border::after {
+      bottom: -1px;
+      right: -1px;
+      border-width: 0 1px 1px 0;
+    }
+
+    /* ==========================================================================
+       3. 單頁視圖切換架構
+       ========================================================================== */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 52px 30px 44px;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(10px);
+      transition: opacity var(--transition-slow), transform var(--transition-slow), visibility var(--transition-slow);
+      z-index: 10;
+    }
+
+    .screen.active {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+      z-index: 20;
+    }
+
+    /* ==========================================================================
+       4. 遊戲首頁樣式
+       ========================================================================== */
+    .home-header-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .home-header-mark {
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 300;
+      letter-spacing: 0.36em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      user-select: none;
+    }
+
+    .btn-logout-corner {
+      background: transparent;
+      border: 1px solid rgba(232, 223, 209, 0.16);
+      border-radius: 999px;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 300;
+      letter-spacing: 0.12em;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: color var(--transition-base), border-color var(--transition-base), background-color var(--transition-base);
+    }
+
+    .btn-logout-corner:hover {
+      color: var(--text-primary);
+      border-color: var(--border-accent);
+      background-color: rgba(232, 223, 209, 0.08);
+    }
+
+    .home-center-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      width: 100%;
+    }
+
+    .ornament-line-vertical {
+      width: 1px;
+      height: 28px;
+      background: linear-gradient(to bottom, transparent, var(--border-accent), transparent);
+      margin-bottom: 24px;
+      opacity: 0.7;
+    }
+
+    .game-title {
+      font-family: var(--font-serif);
+      font-size: 32px;
+      font-weight: 400;
+      letter-spacing: 0.28em;
+      color: var(--text-primary);
+      text-indent: 0.28em;
+      line-height: 1.4;
+      margin-bottom: 16px;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .ornament-divider {
+      width: 44px;
+      height: 1px;
+      background-color: var(--border-subtle);
+      margin-bottom: 18px;
+    }
+
+    .game-subtitle {
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 300;
+      letter-spacing: 0.16em;
+      text-indent: 0.16em;
+      color: var(--text-secondary);
+      line-height: 1.8;
+      margin-bottom: 30px;
+      opacity: 0.9;
+    }
+
+    .home-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      max-width: 260px;
+    }
+
+    .btn-outline {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 30px;
+      background: transparent;
+      border: 1px solid var(--border-accent);
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 400;
+      letter-spacing: 0.22em;
+      text-indent: 0.22em;
+      cursor: pointer;
+      border-radius: 2px;
+      transition: background-color var(--transition-base), border-color var(--transition-base), color var(--transition-base), transform var(--transition-base);
+    }
+
+    .btn-outline:hover {
+      background-color: rgba(232, 223, 209, 0.08);
+      border-color: var(--text-primary);
+    }
+
+    .btn-outline:active {
+      background-color: rgba(232, 223, 209, 0.14);
+      transform: scale(0.985);
+    }
+
+    .btn-subtle {
+      padding: 9px 18px;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-indent: 0.14em;
+      border-color: var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    /* v1.2：首頁「繼續上次回憶」低調按鈕 */
+    .btn-resume-memory {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 10px 16px;
+      background-color: rgba(232, 223, 209, 0.03);
+      border: 1px solid rgba(232, 223, 209, 0.26);
+      border-radius: 2px;
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      cursor: pointer;
+      transition: background-color var(--transition-base), border-color var(--transition-base), transform var(--transition-base);
+    }
+
+    .btn-resume-memory:hover {
+      background-color: rgba(232, 223, 209, 0.08);
+      border-color: var(--border-accent);
+    }
+
+    .btn-resume-memory:active {
+      transform: scale(0.985);
+    }
+
+    .btn-resume-memory[hidden] {
+      display: none;
+    }
+
+    .resume-btn-title {
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0.18em;
+      text-indent: 0.18em;
+    }
+
+    .resume-btn-meta {
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 300;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      opacity: 0.85;
+    }
+
+    /* v1.3：低調資料統計區塊 */
+    .archive-stats-panel {
+      margin-top: 14px;
+      width: 100%;
+      max-width: 300px;
+      padding: 10px 12px;
+      border-top: 1px solid rgba(232, 223, 209, 0.09);
+      border-bottom: 1px solid rgba(232, 223, 209, 0.09);
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 300;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      line-height: 1.7;
+      text-align: center;
+      white-space: pre-line;
+    }
+
+    .archive-backup-note {
+      margin-top: 6px;
+      font-family: var(--font-sans);
+      font-size: 9.5px;
+      font-weight: 300;
+      letter-spacing: 0.05em;
+      color: rgba(201, 184, 163, 0.34);
+      max-width: 280px;
+      line-height: 1.5;
+    }
+
+    .home-clear-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .btn-clear-archive {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 300;
+      letter-spacing: 0.12em;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+      padding: 4px 6px;
+      transition: color var(--transition-base), opacity var(--transition-base);
+      opacity: 0.65;
+    }
+
+    .btn-clear-archive:hover {
+      color: var(--text-secondary);
+      opacity: 1;
+    }
+
+    .btn-clear-archive[hidden] {
+      display: none;
+    }
+
+    .home-footer-mark {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 300;
+      letter-spacing: 0.24em;
+      color: var(--text-muted);
+      user-select: none;
+    }
+
+    .home-footer-dot {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background-color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       5. 日期選擇頁面樣式
+       ========================================================================== */
+    .picker-top-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      gap: 8px;
+    }
+
+    .picker-top-bar .btn-text-back {
+      padding: 6px 0;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+    }
+
+    .btn-inline-import {
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      border-radius: 2px;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: border-color var(--transition-base), color var(--transition-base);
+    }
+
+    .btn-inline-import:hover {
+      border-color: var(--border-accent);
+      color: var(--text-primary);
+    }
+
+    .picker-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      flex: 1;
+      gap: 16px;
+    }
+
+    .picker-header-group {
+      text-align: center;
+    }
+
+    .picker-title {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 400;
+      letter-spacing: 0.24em;
+      text-indent: 0.24em;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .picker-subtitle {
+      font-family: var(--font-serif);
+      font-size: 12px;
+      font-weight: 300;
+      letter-spacing: 0.14em;
+      text-indent: 0.14em;
+      color: var(--text-secondary);
+      opacity: 0.8;
+    }
+
+    .wheel-picker-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 310px;
+      height: 220px;
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%);
+    }
+
+    .wheel-highlight-band {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 44px;
+      background-color: rgba(232, 223, 209, 0.06);
+      border-top: 1px solid rgba(232, 223, 209, 0.24);
+      border-bottom: 1px solid rgba(232, 223, 209, 0.24);
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .wheel-column {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
+      z-index: 2;
+      user-select: none;
+      cursor: grab;
+    }
+
+    .wheel-column:active { cursor: grabbing; }
+    .wheel-column::-webkit-scrollbar { display: none; }
+
+    .wheel-spacer {
+      height: 88px;
+      flex-shrink: 0;
+    }
+
+    .wheel-item {
+      position: relative;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      scroll-snap-align: center;
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 300;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      transition: transform 0.18s ease, color 0.18s ease, opacity 0.18s ease, font-size 0.18s ease;
+      cursor: pointer;
+    }
+
+    /* v1.3：有聊天紀錄的日期低調小圓點標記 */
+    .wheel-item.has-records::after {
+      content: "";
+      position: absolute;
+      bottom: 6px;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background-color: var(--text-secondary);
+      opacity: 0.55;
+    }
+
+    .wheel-item.is-selected.has-records::after {
+      opacity: 0.9;
+      background-color: var(--text-primary);
+    }
+
+    .wheel-item.is-near {
+      color: rgba(201, 184, 163, 0.65);
+      transform: scale(0.96);
+    }
+
+    .wheel-item.is-selected {
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--text-primary);
+      transform: scale(1.06);
+    }
+
+    .selected-date-display {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      color: var(--text-primary);
+      padding: 6px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      min-width: 220px;
+      text-align: center;
+    }
+
+    .date-count-hint {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 300;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      opacity: 0.85;
+      min-height: 18px;
+      text-align: center;
+      padding: 0 12px;
+    }
+
+    .picker-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      min-height: 76px;
+    }
+
+    .picker-toast {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 300;
+      letter-spacing: 0.08em;
+      color: var(--text-primary);
+      background-color: rgba(232, 223, 209, 0.1);
+      border: 1px solid rgba(232, 223, 209, 0.25);
+      padding: 5px 14px;
+      border-radius: 20px;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      pointer-events: none;
+      max-width: 320px;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .picker-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .btn-text-back {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 300;
+      letter-spacing: 0.16em;
+      cursor: pointer;
+      padding: 8px 12px;
+      transition: color var(--transition-base), opacity var(--transition-base);
+      opacity: 0.8;
+    }
+
+    .btn-text-back:hover {
+      color: var(--text-primary);
+      opacity: 1;
+    }
+
+    /* ==========================================================================
+       6. 劇情播放頁面樣式
+       ========================================================================== */
+    .story-screen {
+      padding: 36px 20px 28px;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    @media (min-width: 431px) {
+      .story-screen {
+        padding: 36px 24px 32px;
+      }
+    }
+
+    .story-top-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 5;
+      flex-shrink: 0;
+    }
+
+    .story-top-bar .btn-text-back {
+      padding: 6px 0;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+    }
+
+    .story-date-label {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0.16em;
+      color: var(--text-secondary);
+    }
+
+    .story-top-spacer {
+      width: 84px;
+    }
+
+    .story-stage {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 16px 0 10px;
+      position: relative;
+    }
+
+    .story-meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      margin-bottom: 6px;
+      padding: 0 4px;
+      flex-shrink: 0;
+    }
+
+    .story-time {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 300;
+      letter-spacing: 0.18em;
+      color: var(--text-secondary);
+      opacity: 0.85;
+    }
+
+    .story-progress-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .story-progress {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 300;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+    }
+
+    .story-progress-percent {
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 300;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      opacity: 0.7;
+      min-width: 30px;
+      text-align: right;
+    }
+
+    .story-progress-track {
+      width: 100%;
+      height: 2px;
+      background-color: rgba(232, 223, 209, 0.12);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+    }
+
+    .story-progress-fill {
+      width: 0%;
+      height: 100%;
+      background-color: var(--text-secondary);
+      opacity: 0.75;
+      border-radius: 2px;
+      transition: width 0.25s ease;
+    }
+
+    .dialogue-box {
+      position: relative;
+      width: 100%;
+      min-height: 186px;
+      max-height: 100%;
+      background-color: rgba(20, 18, 16, 0.84);
+      border: 1px solid rgba(232, 223, 209, 0.28);
+      border-radius: 6px;
+      padding: 20px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(4px);
+      overflow: hidden;
+    }
+
+    @media (min-width: 431px) {
+      .dialogue-box {
+        padding: 22px 22px 18px;
+      }
+    }
+
+    .dialogue-content-wrapper {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .dialogue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(232, 223, 209, 0.1);
+      flex-shrink: 0;
+    }
+
+    .dialogue-sender {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .dialogue-badge {
+      font-family: var(--font-sans);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    .dialogue-text {
+      font-family: var(--font-serif);
+      font-size: 15.5px;
+      font-weight: 300;
+      line-height: 1.9;
+      letter-spacing: 0.05em;
+      color: var(--text-primary);
+      min-height: 60px;
+      max-height: min(50vh, 420px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: normal;
+      padding-right: 6px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(232, 223, 209, 0.2) transparent;
+    }
+
+    .dialogue-text::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .dialogue-text::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .dialogue-text::-webkit-scrollbar-thumb {
+      background-color: rgba(232, 223, 209, 0.22);
+      border-radius: 4px;
+    }
+
+    @media (min-width: 431px) {
+      .dialogue-text {
+        font-size: 16px;
+      }
+    }
+
+    .dialogue-next-hint {
+      align-self: flex-end;
+      font-family: var(--font-sans);
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      color: var(--text-muted);
+      margin-top: 12px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      flex-shrink: 0;
+    }
+
+    .dialogue-next-hint.visible {
+      opacity: 0.85;
+      animation: softPulse 2s ease-in-out infinite;
+    }
+
+    @keyframes softPulse {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.95; }
+    }
+
+    .story-controls {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-top: 14px;
+      z-index: 5;
+      flex-shrink: 0;
+    }
+
+    .btn-story-nav {
+      flex: 1;
+      padding: 12px 16px;
+      background: transparent;
+      border: 1px solid var(--border-accent);
+      border-radius: 2px;
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0.2em;
+      text-indent: 0.2em;
+      cursor: pointer;
+      transition: background-color var(--transition-base), border-color var(--transition-base), opacity var(--transition-base), transform var(--transition-base);
+    }
+
+    .btn-story-nav:hover:not(:disabled) {
+      background-color: rgba(232, 223, 209, 0.08);
+      border-color: var(--text-primary);
+    }
+
+    .btn-story-nav:active:not(:disabled) {
+      background-color: rgba(232, 223, 209, 0.14);
+      transform: scale(0.985);
+    }
+
+    .btn-story-nav:disabled {
+      opacity: 0.32;
+      border-color: var(--border-subtle);
+      cursor: not-allowed;
+    }
+
+    .story-end-view {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px 12px;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(10px);
+      transition: opacity var(--transition-slow), transform var(--transition-slow), visibility var(--transition-slow);
+    }
+
+    .story-end-view.active {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .story-end-title {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 400;
+      letter-spacing: 0.22em;
+      text-indent: 0.22em;
+      color: var(--text-primary);
+      margin-bottom: 36px;
+    }
+
+    .story-end-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      max-width: 240px;
+    }
+
+    .story-end-actions .btn-outline {
+      width: 100%;
+      padding: 12px 24px;
+    }
+
+    .story-player-view {
+      width: 100%;
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .story-player-view.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(8px);
+    }
+
+    .story-controls.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* ==========================================================================
+       7. v1.3：批次匯入進度與完成報告覆蓋層（深色文學風格）
+       ========================================================================== */
+    .import-modal-overlay {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(12, 10, 8, 0.88);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 80;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+
+    .import-modal-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .import-modal-card {
+      width: 100%;
+      max-width: 360px;
+      max-height: 82dvh;
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-accent);
+      border-radius: 6px;
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      overflow-y: auto;
+    }
+
+    .import-modal-title {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 400;
+      letter-spacing: 0.2em;
+      text-indent: 0.2em;
+      color: var(--text-primary);
+      text-align: center;
+    }
+
+    .import-modal-current-file {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-align: center;
+      word-break: break-all;
+      min-height: 16px;
+    }
+
+    .import-progress-track {
+      width: 100%;
+      height: 4px;
+      background-color: rgba(232, 223, 209, 0.14);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .import-progress-fill {
+      width: 0%;
+      height: 100%;
+      background-color: var(--text-primary);
+      transition: width 0.2s ease;
+    }
+
+    .import-progress-percent {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-align: right;
+      letter-spacing: 0.08em;
+    }
+
+    .import-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      color: var(--text-secondary);
+      background-color: rgba(20, 18, 16, 0.55);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 10px 12px;
+    }
+
+    .import-stat-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .import-stat-val {
+      color: var(--text-primary);
+      font-weight: 400;
+    }
+
+    .import-report-summary {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      line-height: 1.7;
+      color: var(--text-secondary);
+      white-space: pre-line;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 10px;
+    }
+
+    .import-error-list {
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      line-height: 1.55;
+      color: #e6b8b8;
+      background-color: rgba(120, 40, 40, 0.18);
+      border: 1px solid rgba(230, 184, 184, 0.28);
+      border-radius: 4px;
+      padding: 8px 10px;
+      max-height: 120px;
+      overflow-y: auto;
+      white-space: pre-line;
+    }
+
+    .import-modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    /* ==========================================================================
+       8. v1.4：回憶時間軸、尋找一句話（全域搜尋）、隨機回憶
+       ========================================================================== */
+    .home-v14-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 4px;
+      width: 100%;
+      max-width: 280px;
+    }
+
+    .btn-home-mini {
+      background: rgba(232, 223, 209, 0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: 2px;
+      color: var(--text-secondary);
+      font-family: var(--font-serif);
+      font-size: 11.5px;
+      font-weight: 300;
+      letter-spacing: 0.12em;
+      padding: 7px 11px;
+      cursor: pointer;
+      transition: border-color var(--transition-base), color var(--transition-base), background-color var(--transition-base);
+    }
+
+    .btn-home-mini:hover {
+      border-color: var(--border-accent);
+      color: var(--text-primary);
+      background: rgba(232, 223, 209, 0.08);
+    }
+
+    .subpage-scroll {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 8px 2px 16px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(232, 223, 209, 0.2) transparent;
+    }
+
+    .subpage-title-block {
+      text-align: center;
+      margin-bottom: 14px;
+      flex-shrink: 0;
+    }
+
+    .subpage-title {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 400;
+      letter-spacing: 0.22em;
+      text-indent: 0.22em;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .subpage-subtitle {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 300;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      opacity: 0.8;
+    }
+
+    .timeline-year-group {
+      margin-bottom: 10px;
+      border: 1px solid rgba(232, 223, 209, 0.12);
+      border-radius: 4px;
+      background: rgba(20, 18, 16, 0.45);
+      overflow: hidden;
+    }
+
+    .timeline-year-header,
+    .timeline-month-header {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      font-family: var(--font-serif);
+      font-size: 14px;
+      letter-spacing: 0.14em;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .timeline-month-header {
+      font-size: 13px;
+      padding: 9px 14px 9px 22px;
+      color: var(--text-secondary);
+      border-top: 1px solid rgba(232, 223, 209, 0.07);
+    }
+
+    .timeline-count-pill {
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .timeline-day-list {
+      padding: 2px 10px 8px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .timeline-day-btn {
+      width: 100%;
+      background: rgba(232, 223, 209, 0.03);
+      border: 1px solid rgba(232, 223, 209, 0.1);
+      border-radius: 3px;
+      color: var(--text-primary);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .timeline-day-btn:hover {
+      background: rgba(232, 223, 209, 0.09);
+      border-color: var(--border-accent);
+    }
+
+    .timeline-empty-note {
+      text-align: center;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 36px 16px;
+      line-height: 1.8;
+    }
+
+    .search-controls-box {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .search-input-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(20, 18, 16, 0.8);
+      border: 1px solid var(--border-subtle);
+      border-radius: 3px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      padding: 9px 12px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--border-accent);
+    }
+
+    .search-options-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      color: var(--text-muted);
+      gap: 8px;
+    }
+
+    .search-options-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .search-status-line {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      color: var(--text-secondary);
+      min-height: 16px;
+      letter-spacing: 0.04em;
+    }
+
+    .search-result-card {
+      width: 100%;
+      text-align: left;
+      background: rgba(20, 18, 16, 0.65);
+      border: 1px solid rgba(232, 223, 209, 0.14);
+      border-radius: 4px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .search-result-card:hover {
+      border-color: var(--border-accent);
+      background: rgba(232, 223, 209, 0.06);
+    }
+
+    .search-result-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+
+    .search-result-text {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: normal;
+    }
+
+    mark.search-highlight {
+      background: rgba(232, 200, 140, 0.28);
+      color: #fff6e5;
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+
+    .search-load-more-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 8px 0 4px;
+    }
+
+    .random-card {
+      width: 100%;
+      max-width: 300px;
+      background: rgba(20, 18, 16, 0.65);
+      border: 1px solid var(--border-accent);
+      border-radius: 6px;
+      padding: 28px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      margin: auto 0;
+    }
+
+    .random-date-text {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 400;
+      letter-spacing: 0.16em;
+      color: var(--text-primary);
+    }
+
+    .random-count-text {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      color: var(--text-secondary);
+      letter-spacing: 0.08em;
+    }
+
+    /* ==========================================================================
+       9. v1.5：角色照片動態回憶系統
+       ========================================================================== */
+    .photo-bg-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+      pointer-events: none;
+      background-color: var(--bg-primary);
+    }
+
+    .photo-slot {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      will-change: opacity;
+    }
+
+    .photo-slot.active {
+      opacity: 1;
+    }
+
+    .photo-blur-fill {
+      position: absolute;
+      inset: -12px;
+      width: calc(100% + 24px);
+      height: calc(100% + 24px);
+      object-fit: cover;
+      filter: blur(22px) brightness(0.45) saturate(0.85);
+      opacity: 0.65;
+      transform: scale(1.06);
+    }
+
+    .photo-main-img {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center;
+      filter: brightness(var(--photo-brightness, 0.68));
+      transition: filter 0.3s ease;
+      transform-origin: center center;
+    }
+
+    .app-viewport.motion-normal .photo-slot.active .photo-main-img {
+      animation: photoBreathNormal 16s ease-in-out infinite alternate;
+    }
+
+    .app-viewport.motion-light .photo-slot.active .photo-main-img {
+      animation: photoBreathLight 20s ease-in-out infinite alternate;
+    }
+
+    .app-viewport.motion-off .photo-slot.active .photo-main-img {
+      animation: none;
+    }
+
+    @keyframes photoBreathNormal {
+      0% { transform: scale(1.0) translate3d(0, 0, 0); }
+      100% { transform: scale(1.04) translate3d(0, -1.2%, 0); }
+    }
+
+    @keyframes photoBreathLight {
+      0% { transform: scale(1.0); }
+      100% { transform: scale(1.02); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .app-viewport .photo-slot.active .photo-main-img {
+        animation: none !important;
+      }
+    }
+
+    .photo-vignette-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(20, 18, 16, 0.25) 0%, rgba(12, 10, 8, 0.78) 100%),
+        linear-gradient(to bottom, rgba(16, 14, 12, 0.58) 0%, rgba(16, 14, 12, 0.32) 45%, rgba(12, 10, 8, 0.82) 100%);
+    }
+
+    #particles-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0.75;
+    }
+
+    .photo-settings-group {
+      width: 100%;
+      border: 1px solid rgba(232, 223, 209, 0.14);
+      border-radius: 5px;
+      background: rgba(20, 18, 16, 0.55);
+      padding: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .photo-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .photo-group-title {
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      color: var(--text-primary);
+      letter-spacing: 0.1em;
+    }
+
+    .photo-group-desc {
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .photo-thumb-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .photo-thumb-card {
+      position: relative;
+      aspect-ratio: 3 / 4;
+      border: 1px solid rgba(232, 223, 209, 0.2);
+      border-radius: 4px;
+      overflow: hidden;
+      background: #141210;
+      cursor: pointer;
+    }
+
+    .photo-thumb-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-thumb-del {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid rgba(232, 223, 209, 0.35);
+      background: rgba(12, 10, 8, 0.78);
+      color: #fff;
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .photo-pref-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .photo-pref-select {
+      background: rgba(18, 16, 14, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: 3px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      padding: 5px 8px;
+    }
+
+    .photo-pref-range {
+      width: 120px;
+      accent-color: #c9b8a3;
+    }
+
+    /* ==========================================================================
+       10. 角色模式控制（userMode / adminMode）
+       ========================================================================== */
+    .app-viewport.user-mode .admin-only {
+      display: none !important;
+    }
+
+    .app-viewport.user-mode .home-center-block {
+      gap: 4px;
+    }
+
+    .app-viewport.user-mode .game-subtitle {
+      margin-bottom: 24px;
+    }
+
+    .app-viewport.user-mode .home-v14-nav {
+      margin-top: 12px;
+      max-width: 300px;
+      gap: 10px;
+    }
+
+    .admin-mode-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      max-width: 300px;
+      margin-bottom: 10px;
+      padding: 6px 10px;
+      border: 1px solid rgba(232, 223, 209, 0.28);
+      border-radius: 3px;
+      background: rgba(20, 18, 16, 0.72);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .app-viewport.admin-mode .admin-mode-banner {
+      display: flex;
+    }
+
+    /* ==========================================================================
+       11. 回憶資料保險箱（僅管理者模式顯示）
+       ========================================================================== */
+    .vault-panel {
+      display: none;
+      width: 100%;
+      max-width: 300px;
+      margin-top: 10px;
+      padding: 12px;
+      border: 1px solid rgba(232, 223, 209, 0.24);
+      border-radius: 5px;
+      background: rgba(18, 16, 14, 0.72);
+      text-align: left;
+      gap: 8px;
+      flex-direction: column;
+    }
+
+    .app-viewport.admin-mode .vault-panel {
+      display: flex;
+    }
+
+    .vault-header {
+      text-align: center;
+      border-bottom: 1px solid rgba(232, 223, 209, 0.12);
+      padding-bottom: 6px;
+    }
+
+    .vault-title {
+      font-family: var(--font-serif);
+      font-size: 14px;
+      letter-spacing: 0.18em;
+      color: var(--text-primary);
+    }
+
+    .vault-quote {
+      font-family: var(--font-serif);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      opacity: 0.9;
+    }
+
+    .vault-btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .vault-btn-full {
+      grid-column: 1 / -1;
+    }
+
+    .vault-progress-box {
+      border: 1px solid rgba(232, 223, 209, 0.14);
+      border-radius: 4px;
+      padding: 8px 10px;
+      background: rgba(12, 10, 8, 0.55);
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .vault-progress-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+      color: var(--text-primary);
+    }
+
+    .vault-report {
+      font-family: var(--font-sans);
+      font-size: 10px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      white-space: pre-line;
+      max-height: 170px;
+      overflow-y: auto;
+      border-top: 1px solid rgba(232, 223, 209, 0.1);
+      padding-top: 6px;
+    }
+
+    /* ==========================================================================
+       12. 情侶風格全螢幕密碼登入頁面 (#screen-passcode)
+       ========================================================================== */
+    .passcode-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 24px 32px;
+      background:
+        radial-gradient(circle at 18% 15%, rgba(255, 209, 220, 0.92) 0%, rgba(255, 209, 220, 0) 48%),
+        radial-gradient(circle at 82% 85%, rgba(246, 214, 201, 0.9) 0%, rgba(246, 214, 201, 0) 50%),
+        linear-gradient(165deg, #fff8f2 0%, #fdecef 52%, #f9e6df 100%);
+      color: #6f4e52;
+      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .passcode-screen.is-unlocked {
+      opacity: 0;
+      visibility: hidden;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+
+    .passcode-hearts-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .floating-heart {
+      position: absolute;
+      bottom: -24px;
+      color: rgba(226, 146, 164, 0.42);
+      font-size: 14px;
+      animation: floatHeartUp linear infinite;
+      user-select: none;
+    }
+
+    @keyframes floatHeartUp {
+      0% {
+        transform: translateY(0) scale(0.85) rotate(0deg);
+        opacity: 0;
+      }
+      15% { opacity: 0.7; }
+      85% { opacity: 0.45; }
+      100% {
+        transform: translateY(-105dvh) scale(1.15) rotate(14deg);
+        opacity: 0;
+      }
+    }
+
+    .passcode-content {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 310px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .passcode-heart-emblem {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(229, 152, 170, 0.45);
+      box-shadow: 0 8px 22px rgba(212, 134, 152, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      color: #de7d95;
+      margin-bottom: 14px;
+      animation: gentleBeat 2.6s ease-in-out infinite;
+    }
+
+    @keyframes gentleBeat {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+
+    .passcode-title {
+      font-family: var(--font-serif);
+      font-size: 28px;
+      font-weight: 500;
+      letter-spacing: 0.22em;
+      text-indent: 0.22em;
+      color: #6b4349;
+      margin-bottom: 6px;
+    }
+
+    .passcode-subtitle {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 300;
+      letter-spacing: 0.16em;
+      text-indent: 0.16em;
+      color: #9e6e75;
+      margin-bottom: 24px;
+    }
+
+    .passcode-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      margin-bottom: 12px;
+      min-height: 22px;
+    }
+
+    .passcode-dots.shake {
+      animation: gentleShake 0.42s ease;
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .passcode-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid #d98fa1;
+      background: rgba(255, 255, 255, 0.55);
+      transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .passcode-dot.filled {
+      background: linear-gradient(135deg, #e88fa5, #d66f8a);
+      border-color: #d66f8a;
+      transform: scale(1.18);
+      box-shadow: 0 3px 10px rgba(214, 111, 138, 0.35);
+    }
+
+    .passcode-message {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 0.06em;
+      color: #c2657c;
+      min-height: 20px;
+      margin-bottom: 18px;
+      opacity: 0;
+      transform: translateY(-2px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .passcode-message.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .passcode-keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px 18px;
+      width: 100%;
+      max-width: 264px;
+    }
+
+    .keypad-btn {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto;
+      border-radius: 50%;
+      border: 1px solid rgba(226, 154, 170, 0.45);
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(8px);
+      color: #6b4349;
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-weight: 400;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(196, 132, 146, 0.14);
+      transition: transform 0.12s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+      user-select: none;
+    }
+
+    .keypad-btn:hover {
+      background: rgba(255, 255, 255, 0.92);
+    }
+
+    .keypad-btn:active {
+      transform: scale(0.92);
+      background: #fbe3e8;
+      box-shadow: 0 2px 8px rgba(196, 132, 146, 0.2);
+    }
+
+    .keypad-btn.keypad-spacer {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .keypad-btn.keypad-delete {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: #9e6e75;
+      background: rgba(255, 248, 244, 0.55);
+      border-color: rgba(226, 154, 170, 0.32);
+    }
+  </style>
+</head>
+<body>
+  <main class="app-viewport user-mode" role="application" aria-label="時光對話簿">
+
+    <!-- ======================================================================
+         全螢幕情侶風格密碼登入頁 (#screen-passcode)
+         ====================================================================== -->
+    <div id="screen-passcode" class="passcode-screen" aria-label="密碼登入">
+      <div class="passcode-hearts-bg" aria-hidden="true">
+        <span class="floating-heart" style="left:12%; animation-duration:11s; animation-delay:0s;">♥</span>
+        <span class="floating-heart" style="left:28%; font-size:11px; animation-duration:14s; animation-delay:2.2s;">♡</span>
+        <span class="floating-heart" style="left:48%; font-size:16px; animation-duration:12s; animation-delay:1s;">♥</span>
+        <span class="floating-heart" style="left:68%; font-size:12px; animation-duration:15s; animation-delay:3.5s;">♡</span>
+        <span class="floating-heart" style="left:85%; font-size:15px; animation-duration:13s; animation-delay:0.8s;">♥</span>
+        <span class="floating-heart" style="left:38%; font-size:10px; animation-duration:16s; animation-delay:4.5s;">♥</span>
+      </div>
+
+      <div class="passcode-content">
+        <div class="passcode-heart-emblem" aria-hidden="true">♥</div>
+        <h1 class="passcode-title">時光對話簿</h1>
+        <p class="passcode-subtitle">屬於我們的回憶空間</p>
+
+        <div id="passcode-dots" class="passcode-dots" aria-label="已輸入位數">
+          <span class="passcode-dot"></span>
+          <span class="passcode-dot"></span>
+          <span class="passcode-dot"></span>
+          <span class="passcode-dot"></span>
+        </div>
+
+        <div id="passcode-message" class="passcode-message" role="alert" aria-live="polite"></div>
+
+        <div class="passcode-keypad" role="group" aria-label="數字鍵盤">
+          <button class="keypad-btn" type="button" data-key="1">1</button>
+          <button class="keypad-btn" type="button" data-key="2">2</button>
+          <button class="keypad-btn" type="button" data-key="3">3</button>
+          <button class="keypad-btn" type="button" data-key="4">4</button>
+          <button class="keypad-btn" type="button" data-key="5">5</button>
+          <button class="keypad-btn" type="button" data-key="6">6</button>
+          <button class="keypad-btn" type="button" data-key="7">7</button>
+          <button class="keypad-btn" type="button" data-key="8">8</button>
+          <button class="keypad-btn" type="button" data-key="9">9</button>
+          <span class="keypad-btn keypad-spacer" aria-hidden="true"></span>
+          <button class="keypad-btn" type="button" data-key="0">0</button>
+          <button id="btn-passcode-delete" class="keypad-btn keypad-delete" type="button" aria-label="刪除">刪除</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- v1.5：角色照片動態回憶背景層 -->
+    <div id="photo-bg-layer" class="photo-bg-layer" aria-hidden="true">
+      <div id="photo-slot-a" class="photo-slot">
+        <img id="photo-blur-a" class="photo-blur-fill" alt="" />
+        <img id="photo-main-a" class="photo-main-img" alt="" />
+      </div>
+      <div id="photo-slot-b" class="photo-slot">
+        <img id="photo-blur-b" class="photo-blur-fill" alt="" />
+        <img id="photo-main-b" class="photo-main-img" alt="" />
+      </div>
+    </div>
+    <div class="photo-vignette-scrim" aria-hidden="true"></div>
+    <canvas id="particles-canvas" aria-hidden="true"></canvas>
+    <div class="paper-grain-overlay" aria-hidden="true"></div>
+    <div class="inner-frame-border" aria-hidden="true"></div>
+
+    <!-- 隱藏的本機 JSON 匯入輸入框（支援單檔或任意數量批次多檔） -->
+    <input id="json-file-input" type="file" accept=".json,application/json" multiple hidden />
+    <input id="vault-backup-file-input" type="file" accept=".json,.ndjson,.mjvault,application/json" multiple hidden />
+
+    <!-- ======================================================================
+         畫面 1：遊戲首頁 (#screen-home)
+         ====================================================================== -->
+    <section id="screen-home" class="screen active" aria-label="遊戲首頁">
+      <header class="home-header-row">
+        <span class="home-header-mark">MEMORY JOURNAL</span>
+        <button id="btn-logout-corner" class="btn-logout-corner" type="button">登出</button>
+      </header>
+
+      <div class="home-center-block">
+        <div class="admin-mode-banner admin-only" role="status">
+          <span>管理者模式</span>
+          <button id="btn-exit-admin-mode" class="btn-inline-import" type="button">登出</button>
+        </div>
+        <div class="ornament-line-vertical" aria-hidden="true"></div>
+        <h1 class="game-title">時光對話簿</h1>
+        <div class="ornament-divider" aria-hidden="true"></div>
+        <p class="game-subtitle">選擇一個日期，回到那一天</p>
+
+        <div class="home-actions">
+          <button id="btn-start-memory" class="btn-outline" type="button">開始回憶</button>
+
+          <!-- v1.2：繼續上次回憶（有閱讀進度時才顯示） -->
+          <button id="btn-resume-memory" class="btn-resume-memory" type="button" hidden>
+            <span id="resume-btn-title" class="resume-btn-title">繼續上次回憶</span>
+            <span id="resume-btn-meta" class="resume-btn-meta"></span>
+          </button>
+
+          <button id="btn-import-json-home" class="admin-only btn-outline btn-subtle" type="button">匯入 JSON 檔案</button>
+        </div>
+
+        <nav class="home-v14-nav" aria-label="回憶探索">
+          <button id="btn-open-timeline" class="btn-home-mini" type="button">回憶時間軸</button>
+          <button id="btn-open-search" class="btn-home-mini" type="button">尋找一句話</button>
+          <button id="btn-open-random" class="btn-home-mini" type="button">隨機回憶</button>
+          <button id="btn-open-photo-settings" class="admin-only btn-home-mini" type="button">回憶照片設定</button>
+        </nav>
+
+        <section id="memory-vault-panel" class="admin-only vault-panel" aria-label="回憶資料保險箱">
+          <div class="vault-header">
+            <div class="vault-title">回憶資料保險箱</div>
+            <div class="vault-quote">「把我們的每一句話，好好保存。」</div>
+          </div>
+
+          <div class="vault-btn-grid">
+            <button id="btn-vault-backup" class="btn-home-mini vault-btn-full" type="button">封存我們的回憶</button>
+            <button id="btn-vault-verify" class="btn-home-mini" type="button">確認回憶完整</button>
+            <button id="btn-vault-restore" class="btn-home-mini" type="button">重新找回回憶</button>
+            <button id="btn-vault-stats" class="btn-home-mini" type="button">查看容量與統計</button>
+            <button id="btn-vault-exit" class="btn-home-mini vault-btn-full" type="button">登出返回密碼頁</button>
+          </div>
+
+          <div id="vault-progress-box" class="vault-progress-box" hidden>
+            <div class="vault-progress-meta">
+              <span id="vault-stage-text">待命</span>
+              <span id="vault-pct-text">0%</span>
+            </div>
+            <div class="import-progress-track">
+              <div id="vault-progress-fill" class="import-progress-fill"></div>
+            </div>
+            <div id="vault-detail-text">尚未開始</div>
+            <div class="import-modal-actions" style="margin-top:6px;">
+              <button id="btn-vault-cancel" class="btn-inline-import" type="button" hidden>取消處理</button>
+            </div>
+          </div>
+
+          <div id="vault-report-box" class="vault-report" hidden></div>
+        </section>
+
+        <div id="archive-status-text" class="admin-only archive-stats-panel">
+          正在檢查本機儲存資料...
+        </div>
+
+        <p class="admin-only archive-backup-note">
+          所有資料僅儲存於本機瀏覽器。若清除網站資料可能遺失，請務必保留原始 Messenger 備份。
+        </p>
+
+        <div class="admin-only home-clear-actions">
+          <button id="btn-clear-archive" class="btn-clear-archive" type="button" hidden>
+            清除本機聊天資料
+          </button>
+          <button id="btn-clear-progress" class="btn-clear-archive" type="button" hidden>
+            清除閱讀進度
+          </button>
+        </div>
+      </div>
+
+      <footer class="home-footer-mark" aria-hidden="true">
+        <span>2024</span>
+        <span class="home-footer-dot"></span>
+        <span>2026</span>
+      </footer>
+    </section>
+
+    <!-- ======================================================================
+         畫面 2：日期選擇頁 (#screen-date-picker)
+         ====================================================================== -->
+    <section id="screen-date-picker" class="screen" aria-label="選擇日期">
+      <header class="picker-top-bar">
+        <button id="btn-back-to-home" class="btn-text-back" type="button">← 返回首頁</button>
+        <button id="btn-import-json-picker" class="admin-only btn-inline-import" type="button">匯入 JSON</button>
+      </header>
+
+      <div class="picker-container">
+        <div class="picker-header-group">
+          <h2 class="picker-title">選擇日期</h2>
+          <p class="picker-subtitle">滑動轉盤，回到那一天</p>
+        </div>
+
+        <div class="wheel-picker-wrapper" role="group" aria-label="日期選擇器">
+          <div class="wheel-highlight-band" aria-hidden="true"></div>
+          <div id="wheel-year" class="wheel-column" role="listbox" aria-label="年份"></div>
+          <div id="wheel-month" class="wheel-column" role="listbox" aria-label="月份"></div>
+          <div id="wheel-day" class="wheel-column" role="listbox" aria-label="日期"></div>
+        </div>
+
+        <div id="selected-date-display" class="selected-date-display" aria-live="polite">
+          2024 年 8 月 11 日
+        </div>
+
+        <div id="date-count-hint" class="date-count-hint" aria-live="polite">
+          尚未匯入 JSON 檔案
+        </div>
+
+        <div class="picker-actions">
+          <button id="btn-search-memory" class="btn-outline" type="button">搜尋當天回憶</button>
+          <div id="picker-toast" class="picker-toast" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <footer class="home-footer-mark" aria-hidden="true">
+        <span>2024</span>
+        <span class="home-footer-dot"></span>
+        <span>2026</span>
+      </footer>
+    </section>
+
+    <!-- ======================================================================
+         畫面 3：劇情播放頁 (#screen-story-player)
+         ====================================================================== -->
+    <section id="screen-story-player" class="screen story-screen" aria-label="劇情播放">
+      <header class="story-top-bar">
+        <button id="btn-back-to-picker" class="btn-text-back" type="button">← 返回日期選擇</button>
+        <div id="story-date-label" class="story-date-label">2024 / 08 / 11</div>
+        <span class="story-top-spacer" aria-hidden="true"></span>
+      </header>
+
+      <div class="story-stage">
+        <div id="story-player-view" class="story-player-view">
+          <div class="story-meta-bar">
+            <span id="story-time" class="story-time">00:00:00</span>
+            <div class="story-progress-group">
+              <span id="story-progress" class="story-progress">0 / 0</span>
+              <span id="story-progress-percent" class="story-progress-percent">0%</span>
+            </div>
+          </div>
+
+          <div class="story-progress-track" aria-hidden="true">
+            <div id="story-progress-fill" class="story-progress-fill"></div>
+          </div>
+
+          <div class="dialogue-box" aria-live="polite">
+            <div class="dialogue-content-wrapper">
+              <div class="dialogue-header">
+                <div id="dialogue-sender" class="dialogue-sender">系統提示</div>
+                <div id="dialogue-badge" class="dialogue-badge"></div>
+              </div>
+              <div id="dialogue-text" class="dialogue-text"></div>
+            </div>
+            <div id="dialogue-next-hint" class="dialogue-next-hint">點擊繼續 ▾</div>
+          </div>
+        </div>
+
+        <div id="story-end-view" class="story-end-view" aria-live="polite">
+          <div class="ornament-line-vertical" aria-hidden="true"></div>
+          <h2 class="story-end-title">這一天，結束了</h2>
+          <div class="story-end-actions">
+            <button id="btn-replay-story" class="btn-outline" type="button">重新播放</button>
+            <button id="btn-end-back-to-picker" class="btn-text-back" type="button">← 返回日期選擇</button>
+          </div>
+        </div>
+      </div>
+
+      <footer id="story-controls" class="story-controls">
+        <button id="btn-prev-line" class="btn-story-nav" type="button" disabled>上一句</button>
+        <button id="btn-next-line" class="btn-story-nav" type="button">下一句</button>
+      </footer>
+    </section>
+
+    <!-- ======================================================================
+         畫面 4：回憶時間軸 (#screen-timeline)
+         ====================================================================== -->
+    <section id="screen-timeline" class="screen" aria-label="回憶時間軸">
+      <header class="picker-top-bar">
+        <button id="btn-timeline-back" class="btn-text-back" type="button">← 返回首頁</button>
+        <span class="home-header-mark">TIMELINE</span>
+      </header>
+
+      <div class="subpage-title-block">
+        <h2 class="subpage-title">回憶時間軸</h2>
+        <p id="timeline-subtitle" class="subpage-subtitle">只顯示實際有聊天紀錄的日期（由早到晚）</p>
+      </div>
+
+      <div id="timeline-container" class="subpage-scroll"></div>
+    </section>
+
+    <!-- ======================================================================
+         畫面 5：全域關鍵字搜尋 (#screen-search)
+         ====================================================================== -->
+    <section id="screen-search" class="screen" aria-label="尋找一句話">
+      <header class="picker-top-bar">
+        <button id="btn-search-back" class="btn-text-back" type="button">← 返回首頁</button>
+        <span class="home-header-mark">SEARCH</span>
+      </header>
+
+      <div class="subpage-title-block">
+        <h2 class="subpage-title">尋找一句話</h2>
+        <p class="subpage-subtitle">本機離線搜尋原始文字，不會改寫任何紀錄</p>
+      </div>
+
+      <div class="search-controls-box">
+        <div class="search-input-row">
+          <input id="global-search-input" class="search-input" type="search" placeholder="輸入關鍵字（支援中英數、Emoji、空格）" />
+          <button id="btn-run-search" class="btn-inline-import" type="button">搜尋</button>
+          <button id="btn-cancel-search" class="btn-inline-import" type="button" hidden>取消</button>
+        </div>
+        <div class="search-options-row">
+          <label><input id="search-trim-query" type="checkbox" /> 忽略輸入前後空白（不影響原始內容）</label>
+          <span id="search-status-line" class="search-status-line"></span>
+        </div>
+      </div>
+
+      <div id="search-results-container" class="subpage-scroll"></div>
+    </section>
+
+    <!-- ======================================================================
+         畫面 6：隨機回憶 (#screen-random)
+         ====================================================================== -->
+    <section id="screen-random" class="screen" aria-label="隨機回憶">
+      <header class="picker-top-bar">
+        <button id="btn-random-back" class="btn-text-back" type="button">← 返回首頁</button>
+        <span class="home-header-mark">RANDOM</span>
+      </header>
+
+      <div class="subpage-title-block">
+        <h2 class="subpage-title">今天，想起哪一天？</h2>
+        <p class="subpage-subtitle">從真實有聊天紀錄的日期中隨機抽選</p>
+      </div>
+
+      <div class="random-card">
+        <div id="random-date-display" class="random-date-text">尚未抽選</div>
+        <div id="random-count-display" class="random-count-text">點擊下方按鈕抽選真實日期</div>
+        <button id="btn-random-enter" class="btn-outline" type="button" hidden>回到這一天</button>
+        <button id="btn-random-reroll" class="btn-outline btn-subtle" type="button">再次隨機</button>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         畫面 7：回憶照片設定 (#screen-photo-settings)
+         ====================================================================== -->
+    <section id="screen-photo-settings" class="screen" aria-label="回憶照片設定">
+      <header class="picker-top-bar">
+        <button id="btn-photo-settings-back" class="btn-text-back" type="button">← 返回首頁</button>
+        <span class="home-header-mark">PHOTOS</span>
+      </header>
+
+      <div class="subpage-title-block">
+        <h2 class="subpage-title">回憶照片設定</h2>
+        <p class="subpage-subtitle">照片以 Blob 永久儲存於本機 IndexedDB，不影響聊天資料</p>
+      </div>
+
+      <input id="photo-upload-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+
+      <div class="subpage-scroll">
+        <div class="photo-settings-group">
+          <div class="photo-group-title">播放與動畫偏好</div>
+          <div class="photo-pref-row">
+            <span>開啟角色動態背景</span>
+            <input id="pref-photo-enabled" type="checkbox" checked />
+          </div>
+          <div class="photo-pref-row">
+            <span>動畫強度</span>
+            <select id="pref-motion-level" class="photo-pref-select">
+              <option value="normal">一般</option>
+              <option value="light">輕微</option>
+              <option value="off">關閉</option>
+            </select>
+          </div>
+          <div class="photo-pref-row">
+            <span>背景亮度</span>
+            <input id="pref-photo-brightness" class="photo-pref-range" type="range" min="0.25" max="1" step="0.05" value="0.68" />
+          </div>
+          <div class="photo-pref-row">
+            <span>多張照片切換模式</span>
+            <select id="pref-switch-mode" class="photo-pref-select">
+              <option value="fixed">固定第一張</option>
+              <option value="sequence">依序切換</option>
+              <option value="random">隨機切換</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="photo-categories-container"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         v1.3：批次匯入進度與報告覆蓋層 (#import-modal)
+         ====================================================================== -->
+    <div id="import-modal" class="import-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+      <div class="import-modal-card">
+        <h3 id="import-modal-title" class="import-modal-title">正在匯入聊天紀錄</h3>
+        <div id="import-modal-current-file" class="import-modal-current-file">準備中...</div>
+
+        <div class="import-progress-track">
+          <div id="import-progress-fill" class="import-progress-fill"></div>
+        </div>
+        <div id="import-progress-percent" class="import-progress-percent">0%</div>
+
+        <div class="import-stats-grid">
+          <div class="import-stat-item"><span>檔案總數</span><span id="stat-total" class="import-stat-val">0</span></div>
+          <div class="import-stat-item"><span>已處理</span><span id="stat-processed" class="import-stat-val">0</span></div>
+          <div class="import-stat-item"><span>成功匯入</span><span id="stat-success" class="import-stat-val">0</span></div>
+          <div class="import-stat-item"><span>重複略過</span><span id="stat-skipped" class="import-stat-val">0</span></div>
+          <div class="import-stat-item"><span>失敗</span><span id="stat-failed" class="import-stat-val">0</span></div>
+          <div class="import-stat-item"><span>新增訊息</span><span id="stat-added-msgs" class="import-stat-val">0</span></div>
+        </div>
+
+        <div id="import-report-summary" class="import-report-summary" hidden></div>
+        <div id="import-error-list" class="import-error-list" hidden></div>
+
+        <div class="import-modal-actions">
+          <button id="btn-cancel-import" class="btn-outline btn-subtle" type="button">取消匯入</button>
+          <button id="btn-close-import-modal" class="btn-outline btn-subtle" type="button" hidden>完成並關閉</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /* ==========================================================================
+       全域角色密碼設定（僅用於前端介面辨識與角色切換，非伺服器端安全驗證）
+       ========================================================================== */
+    const ACCESS_CODES = {
+      "1012": "admin",
+      "1006": "viewer"
+    };
+    const ACCESS_ROLE_STORAGE_KEY = "memoryJournalAccessRoleV1";
+
+    /* ==========================================================================
+       全域設定與狀態
+       ========================================================================== */
+    const PICKER_CONFIG = {
+      itemHeight: 44,
+      minYear: 2024,
+      maxYear: 2026,
+      initialYear: 2024,
+      initialMonth: 8,
+      initialDay: 11
+    };
+
+    const DB_CONFIG = {
+      name: "MemoryJournalDB",
+      version: 3,
+      photosStore: "memPhotos",
+      filesStore: "rawJsonFiles",
+      dateIndexStore: "dateIndex"
+    };
+
+    const PROGRESS_STORAGE_KEY = "memoryJournalReadingProgressV1";
+
+    const AppState = {
+      currentScreen: "screen-home",
+      selectedDate: {
+        year: PICKER_CONFIG.initialYear,
+        month: PICKER_CONFIG.initialMonth,
+        day: PICKER_CONFIG.initialDay
+      },
+      dateMessagesCache: new Map(),
+      filesMeta: [],
+      knownHashes: new Set(),
+      dateCounts: {},
+      totalSavedMessages: 0,
+      earliestDateKey: null,
+      latestDateKey: null,
+      participants: [],
+      dbAvailable: false,
+      dbQuotaError: false,
+      isImporting: false,
+      cancelImportRequested: false,
+      readingProgress: {
+        lastDate: null,
+        progress: {}
+      },
+      activeDateKey: null,
+      dialogueRecords: [],
+      currentLineIndex: 0,
+      isTyping: false,
+      isEnded: false
+    };
+
+    const DOM = {
+      screens: document.querySelectorAll(".screen"),
+      jsonFileInput: document.getElementById("json-file-input"),
+      btnStartMemory: document.getElementById("btn-start-memory"),
+      btnResumeMemory: document.getElementById("btn-resume-memory"),
+      resumeBtnTitle: document.getElementById("resume-btn-title"),
+      resumeBtnMeta: document.getElementById("resume-btn-meta"),
+      btnImportJsonHome: document.getElementById("btn-import-json-home"),
+      btnImportJsonPicker: document.getElementById("btn-import-json-picker"),
+      archiveStatusText: document.getElementById("archive-status-text"),
+      btnClearArchive: document.getElementById("btn-clear-archive"),
+      btnClearProgress: document.getElementById("btn-clear-progress"),
+      btnBackToHome: document.getElementById("btn-back-to-home"),
+      btnBackToPicker: document.getElementById("btn-back-to-picker"),
+      btnEndBackToPicker: document.getElementById("btn-end-back-to-picker"),
+      btnSearchMemory: document.getElementById("btn-search-memory"),
+      wheelYear: document.getElementById("wheel-year"),
+      wheelMonth: document.getElementById("wheel-month"),
+      wheelDay: document.getElementById("wheel-day"),
+      selectedDateDisplay: document.getElementById("selected-date-display"),
+      dateCountHint: document.getElementById("date-count-hint"),
+      pickerToast: document.getElementById("picker-toast"),
+      screenStoryPlayer: document.getElementById("screen-story-player"),
+      storyDateLabel: document.getElementById("story-date-label"),
+      storyPlayerView: document.getElementById("story-player-view"),
+      storyEndView: document.getElementById("story-end-view"),
+      storyControls: document.getElementById("story-controls"),
+      storyTime: document.getElementById("story-time"),
+      storyProgress: document.getElementById("story-progress"),
+      storyProgressPercent: document.getElementById("story-progress-percent"),
+      storyProgressFill: document.getElementById("story-progress-fill"),
+      dialogueSender: document.getElementById("dialogue-sender"),
+      dialogueBadge: document.getElementById("dialogue-badge"),
+      dialogueText: document.getElementById("dialogue-text"),
+      dialogueNextHint: document.getElementById("dialogue-next-hint"),
+      btnPrevLine: document.getElementById("btn-prev-line"),
+      btnNextLine: document.getElementById("btn-next-line"),
+      btnReplayStory: document.getElementById("btn-replay-story"),
+      importModal: document.getElementById("import-modal"),
+      importModalTitle: document.getElementById("import-modal-title"),
+      importModalCurrentFile: document.getElementById("import-modal-current-file"),
+      importProgressFill: document.getElementById("import-progress-fill"),
+      importProgressPercent: document.getElementById("import-progress-percent"),
+      statTotal: document.getElementById("stat-total"),
+      statProcessed: document.getElementById("stat-processed"),
+      statSuccess: document.getElementById("stat-success"),
+      statSkipped: document.getElementById("stat-skipped"),
+      statFailed: document.getElementById("stat-failed"),
+      statAddedMsgs: document.getElementById("stat-added-msgs"),
+      importReportSummary: document.getElementById("import-report-summary"),
+      importErrorList: document.getElementById("import-error-list"),
+      btnCancelImport: document.getElementById("btn-cancel-import"),
+      btnCloseImportModal: document.getElementById("btn-close-import-modal")
+    };
+
+    const scrollTimers = { year: null, month: null, day: null };
+    let toastTimer = null;
+    let typewriterTimer = null;
+    let currentFullText = "";
+    let currentGraphemes = [];
+    let isPointerDownInText = false;
+    let textTouchStartY = 0;
+    let textDidScroll = false;
+
+    /* ==========================================================================
+       工具函式
+       ========================================================================== */
+    function yieldToMainThread() {
+      return new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    async function computeSHA256(text) {
+      if (typeof crypto !== "undefined" && crypto.subtle && typeof TextEncoder !== "undefined") {
+        const buffer = new TextEncoder().encode(text);
+        const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      let h1 = 0xdeadbeef ^ text.length;
+      let h2 = 0x41c6ce57 ^ text.length;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      return `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}-${text.length}`;
+    }
+
+    function padZero(num) {
+      return String(num).padStart(2, "0");
+    }
+
+    function formatDateKeyForDisplay(dateKey) {
+      if (typeof dateKey !== "string") return "";
+      const parts = dateKey.split("-");
+      if (parts.length !== 3) return dateKey;
+      return `${Number(parts[0])} 年 ${Number(parts[1])} 月 ${Number(parts[2])} 日`;
+    }
+
+    /* ==========================================================================
+       v1.2：閱讀進度自動保存與恢復
+       ========================================================================== */
+    function isLocalStorageSupported() {
+      try {
+        if (typeof window === "undefined" || !("localStorage" in window) || !window.localStorage) {
+          return false;
+        }
+        const testKey = "__mj_test__";
+        window.localStorage.setItem(testKey, "1");
+        window.localStorage.removeItem(testKey);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function loadReadingProgressFromStorage() {
+      if (!isLocalStorageSupported()) return { lastDate: null, progress: {} };
+      try {
+        const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+        if (!raw) return { lastDate: null, progress: {} };
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return { lastDate: null, progress: {} };
+        const progressObj =
+          parsed.progress && typeof parsed.progress === "object" && !Array.isArray(parsed.progress)
+            ? parsed.progress
+            : {};
+        return {
+          lastDate: typeof parsed.lastDate === "string" ? parsed.lastDate : null,
+          progress: progressObj
+        };
+      } catch (err) {
+        console.warn("讀取閱讀進度失敗：", err);
+        return { lastDate: null, progress: {} };
+      }
+    }
+
+    function persistReadingProgressToStorage() {
+      if (!isLocalStorageSupported()) return;
+      try {
+        window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(AppState.readingProgress));
+      } catch (err) {
+        console.warn("保存閱讀進度失敗：", err);
+      }
+    }
+
+    function saveCurrentReadingProgress(overrideCompleted = null) {
+      if (!AppState.activeDateKey || !AppState.dialogueRecords.length) return;
+      const dateKey = AppState.activeDateKey;
+      const total = AppState.dialogueRecords.length;
+      const clampedIndex = Math.max(0, Math.min(total - 1, AppState.currentLineIndex));
+      const completed = overrideCompleted !== null ? Boolean(overrideCompleted) : Boolean(AppState.isEnded);
+
+      AppState.readingProgress.lastDate = dateKey;
+      AppState.readingProgress.progress[dateKey] = {
+        index: clampedIndex,
+        completed,
+        total,
+        updatedAt: Date.now()
+      };
+      persistReadingProgressToStorage();
+      updateResumeUI();
+    }
+
+    function hasAnyReadingProgress() {
+      const { lastDate, progress } = AppState.readingProgress;
+      return Boolean(lastDate && progress && progress[lastDate]);
+    }
+
+    function updateResumeUI() {
+      if (!hasAnyReadingProgress()) {
+        DOM.btnResumeMemory.hidden = true;
+        DOM.btnClearProgress.hidden = true;
+        return;
+      }
+
+      const lastDate = AppState.readingProgress.lastDate;
+      const entry = AppState.readingProgress.progress[lastDate];
+      const dateText = formatDateKeyForDisplay(lastDate);
+      const displayPos = Math.max(1, Number(entry.index || 0) + 1);
+
+      if (entry.completed) {
+        DOM.resumeBtnTitle.textContent = "再次回顧";
+        DOM.resumeBtnMeta.textContent = `${dateText}・已完成`;
+      } else {
+        DOM.resumeBtnTitle.textContent = "繼續上次回憶";
+        DOM.resumeBtnMeta.textContent = `${dateText}・第 ${displayPos} 則`;
+      }
+
+      DOM.btnResumeMemory.hidden = false;
+      DOM.btnClearProgress.hidden = false;
+    }
+
+    async function handleResumeLastMemory() {
+      if (!hasAnyReadingProgress()) return;
+      const lastDate = AppState.readingProgress.lastDate;
+      const entry = AppState.readingProgress.progress[lastDate];
+
+      if (!AppState.totalSavedMessages) {
+        window.alert("尚未載入聊天資料，請先匯入 JSON 檔案後再繼續上次回憶。");
+        return;
+      }
+
+      const list = await getMessagesForDateLazy(lastDate);
+      if (!list.length) {
+        window.alert(`目前匯入的聊天資料中找不到 ${formatDateKeyForDisplay(lastDate)} 的紀錄，請選擇其他日期或匯入對應的 JSON 檔案。`);
+        switchScreen("screen-date-picker");
+        return;
+      }
+
+      const parts = lastDate.split("-");
+      if (parts.length === 3) {
+        const y = Number(parts[0]);
+        const m = Number(parts[1]);
+        const d = Number(parts[2]);
+        if (y >= PICKER_CONFIG.minYear && y <= PICKER_CONFIG.maxYear) {
+          AppState.selectedDate.year = y;
+          AppState.selectedDate.month = m;
+          AppState.selectedDate.day = d;
+          updateDateDisplay();
+        }
+      }
+
+      const rawIdx = Number(entry?.index || 0);
+      const safeIndex = Math.max(0, Math.min(list.length - 1, Number.isFinite(rawIdx) ? rawIdx : 0));
+
+      AppState.activeDateKey = lastDate;
+      AppState.dialogueRecords = list;
+      DOM.storyDateLabel.textContent = lastDate.replace(/-/g, " / ");
+
+      renderCurrentLine(safeIndex, { skipTypewriter: true, skipSave: false });
+      switchScreen("screen-story-player");
+    }
+
+    function handleClearProgress() {
+      const confirmed = window.confirm(
+        "確定要清除所有閱讀進度紀錄嗎？\n（不會刪除已匯入的原始 JSON 聊天資料）"
+      );
+      if (!confirmed) return;
+
+      AppState.readingProgress = { lastDate: null, progress: {} };
+      if (isLocalStorageSupported()) {
+        try {
+          window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
+        } catch (err) {
+          console.warn("清除 localStorage 閱讀進度失敗：", err);
+        }
+      }
+      updateResumeUI();
+      showPickerToast("已清除閱讀進度");
+    }
+
+    /* ==========================================================================
+       IndexedDB 存取（完全保留既有資料庫名稱、版本與結構）
+       ========================================================================== */
+    function isIndexedDBSupported() {
+      try {
+        return typeof window !== "undefined" && "indexedDB" in window && window.indexedDB !== null;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function openArchiveDB() {
+      return new Promise((resolve, reject) => {
+        if (!isIndexedDBSupported()) {
+          reject(new Error("此瀏覽器不支援 IndexedDB"));
+          return;
+        }
+        try {
+          const request = window.indexedDB.open(DB_CONFIG.name, DB_CONFIG.version);
+          request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains(DB_CONFIG.filesStore)) {
+              db.createObjectStore(DB_CONFIG.filesStore, { keyPath: "id", autoIncrement: true });
+            }
+            if (!db.objectStoreNames.contains(DB_CONFIG.dateIndexStore)) {
+              db.createObjectStore(DB_CONFIG.dateIndexStore, { keyPath: "dateKey" });
+            }
+            if (!db.objectStoreNames.contains(DB_CONFIG.photosStore)) {
+              db.createObjectStore(DB_CONFIG.photosStore, { keyPath: "id", autoIncrement: true });
+            }
+          };
+          request.onsuccess = (event) => resolve(event.target.result);
+          request.onerror = (event) => reject(event.target.error || new Error("開啟 IndexedDB 失敗"));
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    async function saveSingleFileToDB(fileRecord) {
+      const db = await openArchiveDB();
+      return new Promise((resolve, reject) => {
+        try {
+          const tx = db.transaction([DB_CONFIG.filesStore, DB_CONFIG.dateIndexStore], "readwrite");
+          const filesStore = tx.objectStore(DB_CONFIG.filesStore);
+          const dateStore = tx.objectStore(DB_CONFIG.dateIndexStore);
+          let assignedId = null;
+
+          const addReq = filesStore.add(fileRecord);
+          addReq.onsuccess = (e) => {
+            assignedId = e.target.result;
+            const dateCountsMap = fileRecord.dateCounts || {};
+            Object.keys(dateCountsMap).forEach((dateKey) => {
+              const getReq = dateStore.get(dateKey);
+              getReq.onsuccess = (ge) => {
+                const existing = ge.target.result || { dateKey, count: 0, fileIds: [] };
+                existing.count += dateCountsMap[dateKey];
+                if (!existing.fileIds.includes(assignedId)) {
+                  existing.fileIds.push(assignedId);
+                }
+                dateStore.put(existing);
+              };
+            });
+          };
+          addReq.onerror = (e) => reject(e.target.error || new Error("寫入檔案失敗"));
+
+          tx.oncomplete = () => {
+            db.close();
+            resolve(assignedId);
+          };
+          tx.onerror = (e) => {
+            db.close();
+            reject(e.target.error || new Error("IndexedDB 交易失敗"));
+          };
+          tx.onabort = (e) => {
+            db.close();
+            const err = e.target.error;
+            if (err && err.name === "QuotaExceededError") {
+              reject(new Error("本機儲存空間不足（QuotaExceededError）"));
+            } else {
+              reject(err || new Error("IndexedDB 交易被中止"));
+            }
+          };
+        } catch (err) {
+          db.close();
+          reject(err);
+        }
+      });
+    }
+
+    async function loadFileByIdFromDB(fileId) {
+      const db = await openArchiveDB();
+      return new Promise((resolve, reject) => {
+        try {
+          const tx = db.transaction(DB_CONFIG.filesStore, "readonly");
+          const store = tx.objectStore(DB_CONFIG.filesStore);
+          const req = store.get(fileId);
+          req.onsuccess = (e) => {
+            db.close();
+            resolve(e.target.result || null);
+          };
+          req.onerror = (e) => {
+            db.close();
+            reject(e.target.error || new Error("讀取指定檔案失敗"));
+          };
+        } catch (err) {
+          db.close();
+          reject(err);
+        }
+      });
+    }
+
+    async function clearAllRawFilesFromDB() {
+      const db = await openArchiveDB();
+      return new Promise((resolve, reject) => {
+        try {
+          const tx = db.transaction([DB_CONFIG.filesStore, DB_CONFIG.dateIndexStore], "readwrite");
+          tx.objectStore(DB_CONFIG.filesStore).clear();
+          tx.objectStore(DB_CONFIG.dateIndexStore).clear();
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = (e) => {
+            db.close();
+            reject(e.target.error || new Error("清除本機資料失敗"));
+          };
+        } catch (err) {
+          db.close();
+          reject(err);
+        }
+      });
+    }
+
+    /* ==========================================================================
+       Messenger JSON 解析
+       ========================================================================== */
+    function decodeMessengerText(str) {
+      if (typeof str !== "string" || str.length === 0) return str;
+      try {
+        const bytes = new Uint8Array(str.length);
+        for (let i = 0; i < str.length; i++) {
+          const code = str.charCodeAt(i);
+          if (code > 0xff) return str;
+          bytes[i] = code;
+        }
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch (_) {
+        return str;
+      }
+    }
+
+    function formatTaiwanTimestamp(timestampMs) {
+      const twOffsetMs = 8 * 60 * 60 * 1000;
+      const d = new Date(Number(timestampMs) + twOffsetMs);
+      if (Number.isNaN(d.getTime())) {
+        return { dateKey: "", timeStr: "00:00:00" };
+      }
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(d.getUTCDate()).padStart(2, "0");
+      const hh = String(d.getUTCHours()).padStart(2, "0");
+      const mm = String(d.getUTCMinutes()).padStart(2, "0");
+      const ss = String(d.getUTCSeconds()).padStart(2, "0");
+      return {
+        dateKey: `${y}-${m}-${day}`,
+        timeStr: `${hh}:${mm}:${ss}`
+      };
+    }
+
+    function buildMessageContent(msg) {
+      const hasRawStringContent = typeof msg.content === "string";
+      const rawContent = hasRawStringContent ? decodeMessengerText(msg.content) : "";
+
+      const badges = [];
+      const mediaNotes = [];
+
+      if (Array.isArray(msg.photos) && msg.photos.length > 0) mediaNotes.push(`[照片 ×${msg.photos.length}]`);
+      if (Array.isArray(msg.videos) && msg.videos.length > 0) mediaNotes.push(`[影片 ×${msg.videos.length}]`);
+      if (Array.isArray(msg.audio_files) && msg.audio_files.length > 0) mediaNotes.push(`[語音 ×${msg.audio_files.length}]`);
+      if (msg.share && (msg.share.link || msg.share.share_text)) {
+        const shareLabel = typeof msg.share.share_text === "string"
+          ? decodeMessengerText(msg.share.share_text)
+          : "連結分享";
+        mediaNotes.push(`[分享：${shareLabel}]`);
+      }
+      if (msg.is_unsent) badges.push("已收回");
+      if (Array.isArray(msg.reactions) && msg.reactions.length > 0) {
+        const reactionSummary = msg.reactions
+          .map((r) => {
+            const reactionStr = typeof r.reaction === "string" ? decodeMessengerText(r.reaction) : "";
+            const actorStr = typeof r.actor === "string" ? decodeMessengerText(r.actor) : "";
+            return `${reactionStr} ${actorStr}`;
+          })
+          .filter((s) => s.length > 0)
+          .join("、");
+        if (reactionSummary) badges.push(`♥ ${reactionSummary}`);
+      }
+
+      let text;
+      if (hasRawStringContent) {
+        text = mediaNotes.length > 0 ? rawContent + "\n" + mediaNotes.join(" ") : rawContent;
+      } else if (mediaNotes.length > 0) {
+        text = mediaNotes.join(" ");
+      } else {
+        text = msg.is_unsent ? "（此訊息已收回）" : "（無文字內容）";
+      }
+
+      return { text, badge: badges.join(" · ") };
+    }
+
+    function analyzeMessengerJson(jsonData) {
+      if (!jsonData || typeof jsonData !== "object" || !Array.isArray(jsonData.messages)) {
+        throw new Error("不是有效的 Messenger JSON 格式（缺少 messages 陣列）");
+      }
+      const messages = jsonData.messages;
+      const dateCounts = {};
+      let earliestMs = Infinity;
+      let latestMs = -Infinity;
+      let validCount = 0;
+
+      for (let i = 0; i < messages.length; i++) {
+        const msg = messages[i];
+        const ts = Number(msg.timestamp_ms || 0);
+        const { dateKey } = formatTaiwanTimestamp(ts);
+        if (!dateKey) continue;
+        validCount += 1;
+        dateCounts[dateKey] = (dateCounts[dateKey] || 0) + 1;
+        if (ts < earliestMs) earliestMs = ts;
+        if (ts > latestMs) latestMs = ts;
+      }
+
+      const participants = Array.isArray(jsonData.participants)
+        ? jsonData.participants
+            .map((p) => (typeof p.name === "string" ? decodeMessengerText(p.name) : ""))
+            .filter(Boolean)
+        : [];
+
+      return {
+        messageCount: validCount,
+        earliestTimestampMs: Number.isFinite(earliestMs) ? earliestMs : 0,
+        latestTimestampMs: Number.isFinite(latestMs) ? latestMs : 0,
+        dateCounts,
+        participants
+      };
+    }
+
+    function extractDateMessagesFromParsed(jsonData, targetDateKey, fileId) {
+      const messages = Array.isArray(jsonData?.messages) ? jsonData.messages : [];
+      const result = [];
+      for (let i = 0; i < messages.length; i++) {
+        const msg = messages[i];
+        const ts = Number(msg.timestamp_ms || 0);
+        const { dateKey, timeStr } = formatTaiwanTimestamp(ts);
+        if (dateKey !== targetDateKey) continue;
+        const sender = typeof msg.sender_name === "string"
+          ? decodeMessengerText(msg.sender_name)
+          : "未知對象";
+        const { text, badge } = buildMessageContent(msg);
+        result.push({
+          timestampMs: ts,
+          _fileId: Number(fileId) || 0,
+          _originalIndex: i,
+          time: timeStr,
+          sender,
+          text,
+          badge
+        });
+      }
+      return result;
+    }
+
+    async function getMessagesForDateLazy(dateKey) {
+      if (AppState.dateMessagesCache.has(dateKey)) {
+        return AppState.dateMessagesCache.get(dateKey);
+      }
+
+      const info = AppState.dateCounts[dateKey];
+      if (!info || !info.count || !Array.isArray(info.fileIds) || !info.fileIds.length) {
+        return [];
+      }
+
+      const combined = [];
+      const sortedFileIds = [...info.fileIds].sort((a, b) => a - b);
+
+      for (const fileId of sortedFileIds) {
+        const rec = await loadFileByIdFromDB(fileId);
+        if (!rec || !rec.rawJsonText) continue;
+        try {
+          const parsed = JSON.parse(rec.rawJsonText);
+          const part = extractDateMessagesFromParsed(parsed, dateKey, fileId);
+          for (let i = 0; i < part.length; i++) combined.push(part[i]);
+        } catch (err) {
+          console.warn("解析指定日期檔案失敗：", fileId, err);
+        }
+      }
+
+      combined.sort((a, b) => {
+        if (a.timestampMs !== b.timestampMs) return a.timestampMs - b.timestampMs;
+        if (a._fileId !== b._fileId) return a._fileId - b._fileId;
+        return a._originalIndex - b._originalIndex;
+      });
+
+      if (AppState.dateMessagesCache.size > 12) {
+        const oldestKey = AppState.dateMessagesCache.keys().next().value;
+        AppState.dateMessagesCache.delete(oldestKey);
+      }
+      AppState.dateMessagesCache.set(dateKey, combined);
+      return combined;
+    }
+
+    async function restoreIndexFromIndexedDB() {
+      if (!isIndexedDBSupported()) {
+        AppState.dbAvailable = false;
+        updateArchiveSummaryUI();
+        return;
+      }
+
+      AppState.dbAvailable = true;
+      try {
+        const db = await openArchiveDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction([DB_CONFIG.filesStore, DB_CONFIG.dateIndexStore], "readwrite");
+          const filesStore = tx.objectStore(DB_CONFIG.filesStore);
+          const dateStore = tx.objectStore(DB_CONFIG.dateIndexStore);
+
+          const cursorReq = filesStore.openCursor();
+          const rebuiltDateIndex = {};
+          const filesMetaList = [];
+          const hashes = new Set();
+          const participantsSet = new Set();
+          let totalMsgs = 0;
+
+          cursorReq.onsuccess = async (event) => {
+            const cursor = event.target.result;
+            if (!cursor) {
+              dateStore.clear();
+              Object.keys(rebuiltDateIndex).forEach((dk) => {
+                dateStore.put({
+                  dateKey: dk,
+                  count: rebuiltDateIndex[dk].count,
+                  fileIds: rebuiltDateIndex[dk].fileIds
+                });
+              });
+
+              AppState.filesMeta = filesMetaList;
+              AppState.knownHashes = hashes;
+              AppState.dateCounts = rebuiltDateIndex;
+              AppState.totalSavedMessages = totalMsgs;
+              AppState.participants = Array.from(participantsSet);
+              recomputeDateBounds();
+              return;
+            }
+
+            const rec = cursor.value;
+            let metaUpdated = false;
+
+            if (!rec.dateCounts || !rec.contentHash) {
+              try {
+                const parsed = JSON.parse(rec.rawJsonText);
+                const analysis = analyzeMessengerJson(parsed);
+                rec.dateCounts = analysis.dateCounts;
+                rec.messageCount = analysis.messageCount;
+                rec.earliestTimestampMs = analysis.earliestTimestampMs;
+                rec.latestTimestampMs = analysis.latestTimestampMs;
+                rec.participants = analysis.participants;
+                metaUpdated = true;
+              } catch (err) {
+                console.warn("舊版檔案遷移解析失敗：", rec.fileName, err);
+              }
+            }
+
+            if (rec.contentHash) hashes.add(rec.contentHash);
+            if (Array.isArray(rec.participants)) {
+              rec.participants.forEach((p) => participantsSet.add(p));
+            }
+            const dc = rec.dateCounts || {};
+            Object.keys(dc).forEach((dk) => {
+              if (!rebuiltDateIndex[dk]) rebuiltDateIndex[dk] = { count: 0, fileIds: [] };
+              rebuiltDateIndex[dk].count += dc[dk];
+              rebuiltDateIndex[dk].fileIds.push(rec.id);
+              totalMsgs += dc[dk];
+            });
+
+            filesMetaList.push({
+              id: rec.id,
+              fileName: rec.fileName || "未命名.json",
+              fileSize: rec.fileSize || 0,
+              contentHash: rec.contentHash || "",
+              messageCount: rec.messageCount || 0
+            });
+
+            if (metaUpdated) {
+              cursor.update(rec);
+            }
+            cursor.continue();
+          };
+
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = (e) => {
+            db.close();
+            reject(e.target.error || new Error("讀取本機資料失敗"));
+          };
+        });
+
+        updateArchiveSummaryUI();
+        markDayWheelWithRecords();
+      } catch (err) {
+        console.warn("讀取 IndexedDB 失敗：", err);
+        AppState.dbAvailable = false;
+        updateArchiveSummaryUI("本機儲存讀取失敗，仍可手動匯入 JSON。");
+      }
+    }
+
+    function recomputeDateBounds() {
+      const keys = Object.keys(AppState.dateCounts).sort();
+      if (!keys.length) {
+        AppState.earliestDateKey = null;
+        AppState.latestDateKey = null;
+      } else {
+        AppState.earliestDateKey = keys[0];
+        AppState.latestDateKey = keys[keys.length - 1];
+      }
+    }
+
+    /* ==========================================================================
+       批次匯入
+       ========================================================================== */
+    function openImportModal(totalFiles) {
+      DOM.importModalTitle.textContent = "正在匯入聊天紀錄";
+      DOM.importModalCurrentFile.textContent = "準備讀取檔案...";
+      DOM.importProgressFill.style.width = "0%";
+      DOM.importProgressPercent.textContent = "0%";
+      DOM.statTotal.textContent = String(totalFiles);
+      DOM.statProcessed.textContent = "0";
+      DOM.statSuccess.textContent = "0";
+      DOM.statSkipped.textContent = "0";
+      DOM.statFailed.textContent = "0";
+      DOM.statAddedMsgs.textContent = "0";
+      DOM.importReportSummary.hidden = true;
+      DOM.importErrorList.hidden = true;
+      DOM.importErrorList.textContent = "";
+      DOM.btnCancelImport.hidden = false;
+      DOM.btnCancelImport.disabled = false;
+      DOM.btnCloseImportModal.hidden = true;
+      DOM.importModal.classList.add("active");
+    }
+
+    async function handleFilesSelected(fileList) {
+      if (!fileList || !fileList.length || AppState.isImporting) return;
+
+      const files = Array.from(fileList);
+      AppState.isImporting = true;
+      AppState.cancelImportRequested = false;
+      openImportModal(files.length);
+
+      let processed = 0;
+      let success = 0;
+      let skipped = 0;
+      let failed = 0;
+      let addedMessages = 0;
+      const errors = [];
+
+      for (const file of files) {
+        if (AppState.cancelImportRequested) break;
+
+        DOM.importModalCurrentFile.textContent = `正在處理：${file.name}`;
+        await yieldToMainThread();
+
+        try {
+          const rawText = await file.text();
+          const hash = await computeSHA256(rawText);
+
+          if (AppState.knownHashes.has(hash)) {
+            skipped += 1;
+          } else {
+            const parsed = JSON.parse(rawText);
+            const analysis = analyzeMessengerJson(parsed);
+
+            const recordToSave = {
+              fileName: file.name,
+              fileSize: file.size,
+              lastModified: file.lastModified || 0,
+              importedAt: Date.now(),
+              rawJsonText: rawText,
+              contentHash: hash,
+              messageCount: analysis.messageCount,
+              earliestTimestampMs: analysis.earliestTimestampMs,
+              latestTimestampMs: analysis.latestTimestampMs,
+              dateCounts: analysis.dateCounts,
+              participants: analysis.participants
+            };
+
+            const assignedId = await saveSingleFileToDB(recordToSave);
+
+            AppState.knownHashes.add(hash);
+            AppState.filesMeta.push({
+              id: assignedId,
+              fileName: file.name,
+              fileSize: file.size,
+              contentHash: hash,
+              messageCount: analysis.messageCount
+            });
+            Object.keys(analysis.dateCounts).forEach((dk) => {
+              if (!AppState.dateCounts[dk]) AppState.dateCounts[dk] = { count: 0, fileIds: [] };
+              AppState.dateCounts[dk].count += analysis.dateCounts[dk];
+              AppState.dateCounts[dk].fileIds.push(assignedId);
+              AppState.dateMessagesCache.delete(dk);
+            });
+            AppState.totalSavedMessages += analysis.messageCount;
+            if (analysis.participants.length) {
+              AppState.participants = Array.from(new Set([...AppState.participants, ...analysis.participants]));
+            }
+
+            success += 1;
+            addedMessages += analysis.messageCount;
+          }
+        } catch (err) {
+          failed += 1;
+          const msg = err && err.message ? err.message : "解析或儲存失敗";
+          errors.push(`• ${file.name}：${msg}`);
+        }
+
+        processed += 1;
+        const pct = Math.round((processed / files.length) * 100);
+        DOM.importProgressFill.style.width = `${pct}%`;
+        DOM.importProgressPercent.textContent = `${pct}%`;
+        DOM.statProcessed.textContent = String(processed);
+        DOM.statSuccess.textContent = String(success);
+        DOM.statSkipped.textContent = String(skipped);
+        DOM.statFailed.textContent = String(failed);
+        DOM.statAddedMsgs.textContent = String(addedMessages);
+
+        await yieldToMainThread();
+      }
+
+      recomputeDateBounds();
+      updateArchiveSummaryUI();
+      markDayWheelWithRecords();
+
+      const totalFilesSaved = AppState.filesMeta.length;
+      const dateRangeText = AppState.earliestDateKey && AppState.latestDateKey
+        ? `${AppState.earliestDateKey} ～ ${AppState.latestDateKey}`
+        : "尚無紀錄";
+
+      if (AppState.cancelImportRequested) {
+        DOM.importModalTitle.textContent = "已取消匯入";
+        DOM.importModalCurrentFile.textContent = `已完成處理 ${processed} / ${files.length} 份檔案（已寫入資料保留）`;
+      } else if (failed > 0) {
+        DOM.importModalTitle.textContent = "部分檔案匯入失敗";
+        DOM.importModalCurrentFile.textContent = `共 ${files.length} 份檔案處理完畢，有 ${failed} 份失敗`;
+      } else {
+        DOM.importModalTitle.textContent = "匯入完成";
+        DOM.importModalCurrentFile.textContent = `共 ${files.length} 份檔案處理完畢`;
+      }
+
+      DOM.importReportSummary.textContent =
+        `累積已儲存檔案數：${totalFilesSaved} 份\n` +
+        `累積已保存有效訊息數：${AppState.totalSavedMessages} 筆（不去除重疊或重複訊息）\n` +
+        `目前資料日期範圍：${dateRangeText}`;
+      DOM.importReportSummary.hidden = false;
+
+      if (errors.length) {
+        DOM.importErrorList.textContent = `失敗檔案清單：\n${errors.join("\n")}`;
+        DOM.importErrorList.hidden = false;
+      }
+
+      DOM.btnCancelImport.hidden = true;
+      DOM.btnCloseImportModal.hidden = false;
+      AppState.isImporting = false;
+      DOM.jsonFileInput.value = "";
+    }
+
+    function updateArchiveSummaryUI(extraNotice = "") {
+      const fileCount = AppState.filesMeta.length;
+      const dateCount = Object.keys(AppState.dateCounts).length;
+
+      if (!AppState.totalSavedMessages) {
+        const storageStatus = AppState.dbAvailable ? "IndexedDB 本機儲存就緒" : "不支援本機儲存";
+        const baseText = `已儲存檔案：0 份｜有效訊息：0 筆\n儲存狀態：${storageStatus}`;
+        DOM.archiveStatusText.textContent = extraNotice ? `${baseText}\n${extraNotice}` : baseText;
+        DOM.btnClearArchive.hidden = true;
+      } else {
+        const range = AppState.earliestDateKey && AppState.latestDateKey
+          ? `${AppState.earliestDateKey} ～ ${AppState.latestDateKey}`
+          : "-";
+        const text =
+          `已匯入 ${fileCount} 份檔案｜${dateCount} 個日期\n` +
+          `已保存有效訊息：${AppState.totalSavedMessages} 筆（含可能重疊紀錄）\n` +
+          `日期範圍：${range}`;
+        DOM.archiveStatusText.textContent = extraNotice ? `${text}\n${extraNotice}` : text;
+        DOM.btnClearArchive.hidden = false;
+      }
+      updateSelectedDateCountHint();
+      updateResumeUI();
+    }
+
+    function updateSelectedDateCountHint() {
+      const { year, month, day } = AppState.selectedDate;
+      const dateKey = `${year}-${padZero(month)}-${padZero(day)}`;
+      const info = AppState.dateCounts[dateKey];
+      const count = info ? info.count : 0;
+
+      if (!AppState.totalSavedMessages) {
+        DOM.dateCountHint.textContent = "目前尚未匯入任何聊天資料";
+      } else if (count > 0) {
+        const entry = AppState.readingProgress.progress[dateKey];
+        if (entry && entry.completed) {
+          DOM.dateCountHint.textContent = `這一天共有 ${count} 則對話紀錄（已完成）`;
+        } else if (entry && Number(entry.index) > 0) {
+          const pos = Math.min(count, Number(entry.index) + 1);
+          DOM.dateCountHint.textContent = `這一天共有 ${count} 則（上次讀到第 ${pos} 則）`;
+        } else {
+          DOM.dateCountHint.textContent = `這一天共有 ${count} 則對話紀錄`;
+        }
+      } else {
+        DOM.dateCountHint.textContent = "這一天在目前匯入的檔案中沒有紀錄";
+      }
+    }
+
+    async function handleClearArchive() {
+      const confirmed = window.confirm(
+        "確定要清除此瀏覽器本機儲存的所有聊天紀錄嗎？\n（閱讀進度將保留；此動作無法復原，請確認已保留原始 Messenger JSON 備份）"
+      );
+      if (!confirmed) return;
+
+      try {
+        if (isIndexedDBSupported()) await clearAllRawFilesFromDB();
+        AppState.dateMessagesCache.clear();
+        AppState.filesMeta = [];
+        AppState.knownHashes.clear();
+        AppState.dateCounts = {};
+        AppState.totalSavedMessages = 0;
+        AppState.earliestDateKey = null;
+        AppState.latestDateKey = null;
+        AppState.participants = [];
+        AppState.dialogueRecords = [];
+        AppState.activeDateKey = null;
+        updateArchiveSummaryUI();
+        markDayWheelWithRecords();
+        showPickerToast("已清除本機聊天資料");
+      } catch (err) {
+        console.error("清除本機資料失敗：", err);
+        showPickerToast("清除失敗，請稍後再試");
+      }
+    }
+
+    /* ==========================================================================
+       日期滾輪邏輯
+       ========================================================================== */
+    function getDaysInMonth(year, month) {
+      return new Date(year, month, 0).getDate();
+    }
+
+    function updateDateDisplay() {
+      const { year, month, day } = AppState.selectedDate;
+      if (DOM.selectedDateDisplay) {
+        DOM.selectedDateDisplay.textContent = `${year} 年 ${month} 月 ${day} 日`;
+      }
+      updateSelectedDateCountHint();
+    }
+
+    function markDayWheelWithRecords() {
+      const { year, month } = AppState.selectedDate;
+      const items = DOM.wheelDay.querySelectorAll(".wheel-item");
+      items.forEach((item) => {
+        const d = Number(item.dataset.value);
+        const dateKey = `${year}-${padZero(month)}-${padZero(d)}`;
+        if (AppState.dateCounts[dateKey] && AppState.dateCounts[dateKey].count > 0) {
+          item.classList.add("has-records");
+        } else {
+          item.classList.remove("has-records");
+        }
+      });
+    }
+
+    function updateWheelVisuals(columnEl, activeIndex) {
+      const items = columnEl.querySelectorAll(".wheel-item");
+      items.forEach((item, index) => {
+        item.classList.remove("is-selected", "is-near");
+        const distance = Math.abs(index - activeIndex);
+        if (distance === 0) item.classList.add("is-selected");
+        else if (distance === 1) item.classList.add("is-near");
+      });
+    }
+
+    function scrollToWheelIndex(columnEl, index, smooth = true) {
+      const targetTop = index * PICKER_CONFIG.itemHeight;
+      columnEl.scrollTo({ top: targetTop, behavior: smooth ? "smooth" : "auto" });
+      updateWheelVisuals(columnEl, index);
+    }
+
+    function populateWheel(columnEl, itemsData, type) {
+      columnEl.innerHTML = "";
+      const topSpacer = document.createElement("div");
+      topSpacer.className = "wheel-spacer";
+      columnEl.appendChild(topSpacer);
+
+      itemsData.forEach((data, index) => {
+        const item = document.createElement("div");
+        item.className = "wheel-item";
+        item.setAttribute("role", "option");
+        item.dataset.value = String(data.value);
+        item.dataset.index = String(index);
+        item.textContent = data.label;
+        item.addEventListener("click", () => {
+          scrollToWheelIndex(columnEl, index, true);
+          applySelection(type, data.value);
+        });
+        columnEl.appendChild(item);
+      });
+
+      const bottomSpacer = document.createElement("div");
+      bottomSpacer.className = "wheel-spacer";
+      columnEl.appendChild(bottomSpacer);
+    }
+
+    function rebuildDayWheel(smooth = true) {
+      const { year, month, day } = AppState.selectedDate;
+      const maxDays = getDaysInMonth(year, month);
+      const daysData = [];
+      for (let d = 1; d <= maxDays; d++) daysData.push({ value: d, label: `${d} 日` });
+      populateWheel(DOM.wheelDay, daysData, "day");
+      if (day > maxDays) AppState.selectedDate.day = maxDays;
+      scrollToWheelIndex(DOM.wheelDay, AppState.selectedDate.day - 1, smooth);
+      markDayWheelWithRecords();
+      updateDateDisplay();
+    }
+
+    function applySelection(type, value) {
+      if (AppState.selectedDate[type] === value) return;
+      AppState.selectedDate[type] = value;
+      if (type === "year" || type === "month") {
+        const currentDayCount = DOM.wheelDay.querySelectorAll(".wheel-item").length;
+        const nextDayCount = getDaysInMonth(AppState.selectedDate.year, AppState.selectedDate.month);
+        if (currentDayCount !== nextDayCount) rebuildDayWheel(true);
+        else markDayWheelWithRecords();
+      }
+      updateDateDisplay();
+    }
+
+    function bindWheelScroll(columnEl, type) {
+      let isDragging = false;
+      let startY = 0;
+      let startScrollTop = 0;
+      let hasMoved = false;
+
+      columnEl.addEventListener("mousedown", (e) => {
+        isDragging = true;
+        hasMoved = false;
+        startY = e.clientY;
+        startScrollTop = columnEl.scrollTop;
+        columnEl.style.scrollSnapType = "none";
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        const deltaY = e.clientY - startY;
+        if (Math.abs(deltaY) > 3) hasMoved = true;
+        columnEl.scrollTop = startScrollTop - deltaY;
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (!isDragging) return;
+        isDragging = false;
+        columnEl.style.scrollSnapType = "y mandatory";
+        if (hasMoved) {
+          const items = columnEl.querySelectorAll(".wheel-item");
+          if (items.length) {
+            const rawIndex = Math.round(columnEl.scrollTop / PICKER_CONFIG.itemHeight);
+            const clampedIndex = Math.max(0, Math.min(items.length - 1, rawIndex));
+            scrollToWheelIndex(columnEl, clampedIndex, true);
+            applySelection(type, Number(items[clampedIndex].dataset.value));
+          }
+        }
+      });
+
+      columnEl.addEventListener("scroll", () => {
+        const items = columnEl.querySelectorAll(".wheel-item");
+        if (!items.length) return;
+        const rawIndex = Math.round(columnEl.scrollTop / PICKER_CONFIG.itemHeight);
+        const clampedIndex = Math.max(0, Math.min(items.length - 1, rawIndex));
+        updateWheelVisuals(columnEl, clampedIndex);
+
+        clearTimeout(scrollTimers[type]);
+        scrollTimers[type] = setTimeout(() => {
+          if (isDragging) return;
+          const targetTop = clampedIndex * PICKER_CONFIG.itemHeight;
+          if (Math.abs(columnEl.scrollTop - targetTop) > 1) {
+            columnEl.scrollTo({ top: targetTop, behavior: "smooth" });
+          }
+          applySelection(type, Number(items[clampedIndex].dataset.value));
+        }, 120);
+      }, { passive: true });
+    }
+
+    function initDateWheels() {
+      const yearsData = [];
+      for (let y = PICKER_CONFIG.minYear; y <= PICKER_CONFIG.maxYear; y++) {
+        yearsData.push({ value: y, label: `${y} 年` });
+      }
+      populateWheel(DOM.wheelYear, yearsData, "year");
+
+      const monthsData = [];
+      for (let m = 1; m <= 12; m++) {
+        monthsData.push({ value: m, label: `${m} 月` });
+      }
+      populateWheel(DOM.wheelMonth, monthsData, "month");
+
+      rebuildDayWheel(false);
+      scrollToWheelIndex(DOM.wheelYear, PICKER_CONFIG.initialYear - PICKER_CONFIG.minYear, false);
+      scrollToWheelIndex(DOM.wheelMonth, PICKER_CONFIG.initialMonth - 1, false);
+      scrollToWheelIndex(DOM.wheelDay, PICKER_CONFIG.initialDay - 1, false);
+
+      bindWheelScroll(DOM.wheelYear, "year");
+      bindWheelScroll(DOM.wheelMonth, "month");
+      bindWheelScroll(DOM.wheelDay, "day");
+      updateDateDisplay();
+    }
+
+    function showPickerToast(message) {
+      if (!DOM.pickerToast) return;
+      DOM.pickerToast.textContent = message;
+      DOM.pickerToast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => DOM.pickerToast.classList.remove("show"), 3600);
+    }
+
+    /* ==========================================================================
+       劇情播放邏輯
+       ========================================================================== */
+    function splitGraphemes(text) {
+      if (typeof text !== "string" || text.length === 0) return [];
+      if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+        const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+        return Array.from(segmenter.segment(text), (s) => s.segment);
+      }
+      return Array.from(text);
+    }
+
+    function updateProgressBarUI(currentIndex, total) {
+      if (!total || total <= 0) {
+        DOM.storyProgress.textContent = "0 / 0";
+        DOM.storyProgressPercent.textContent = "0%";
+        DOM.storyProgressFill.style.width = "0%";
+        return;
+      }
+      const displayPos = currentIndex + 1;
+      const percent = Math.round((displayPos / total) * 100);
+      DOM.storyProgress.textContent = `${displayPos} / ${total}`;
+      DOM.storyProgressPercent.textContent = `${percent}%`;
+      DOM.storyProgressFill.style.width = `${percent}%`;
+    }
+
+    function stopTypewriter() {
+      if (typewriterTimer) {
+        clearInterval(typewriterTimer);
+        typewriterTimer = null;
+      }
+      AppState.isTyping = false;
+    }
+
+    function finishTypingImmediately() {
+      stopTypewriter();
+      DOM.dialogueText.textContent = currentFullText;
+      DOM.dialogueNextHint.classList.add("visible");
+    }
+
+    function startTypewriter(text) {
+      stopTypewriter();
+      currentFullText = typeof text === "string" ? text : "";
+      currentGraphemes = splitGraphemes(currentFullText);
+      DOM.dialogueText.textContent = "";
+      DOM.dialogueText.scrollTop = 0;
+      DOM.dialogueNextHint.classList.remove("visible");
+
+      if (!currentGraphemes.length) {
+        DOM.dialogueNextHint.classList.add("visible");
+        return;
+      }
+
+      AppState.isTyping = true;
+      let idx = 0;
+      const total = currentGraphemes.length;
+      const step = total > 240 ? 4 : total > 120 ? 2 : 1;
+      const intervalMs = total > 240 ? 20 : 32;
+
+      typewriterTimer = setInterval(() => {
+        idx = Math.min(total, idx + step);
+        DOM.dialogueText.textContent = currentGraphemes.slice(0, idx).join("");
+        if (idx >= total) finishTypingImmediately();
+      }, intervalMs);
+    }
+
+    function renderEmptyState(dateKey) {
+      stopTypewriter();
+      AppState.isEnded = false;
+      DOM.storyPlayerView.classList.remove("hidden");
+      DOM.storyControls.classList.remove("hidden");
+      DOM.storyEndView.classList.remove("active");
+
+      DOM.storyTime.textContent = "--:--:--";
+      updateProgressBarUI(0, 0);
+      DOM.dialogueSender.textContent = "尚無紀錄";
+      if (typeof updateStoryBackgroundForSpeaker === "function") updateStoryBackgroundForSpeaker("__shared__");
+      DOM.dialogueBadge.textContent = "";
+      currentFullText = AppState.totalSavedMessages
+        ? `${dateKey} 在已匯入的 JSON 檔案中沒有對話紀錄。`
+        : "尚未匯入本機 JSON 檔案。";
+      DOM.dialogueText.textContent = currentFullText;
+      DOM.dialogueText.scrollTop = 0;
+      DOM.dialogueNextHint.classList.remove("visible");
+      DOM.btnPrevLine.disabled = true;
+      DOM.btnNextLine.disabled = true;
+    }
+
+    function renderCurrentLine(index, options = {}) {
+      const { skipTypewriter = false, skipSave = false, completed = false } = options;
+      const total = AppState.dialogueRecords.length;
+      if (!total) {
+        const { year, month, day } = AppState.selectedDate;
+        renderEmptyState(`${year}-${padZero(month)}-${padZero(day)}`);
+        return;
+      }
+
+      const clampedIndex = Math.max(0, Math.min(total - 1, index));
+      AppState.currentLineIndex = clampedIndex;
+      AppState.isEnded = false;
+
+      DOM.storyPlayerView.classList.remove("hidden");
+      DOM.storyControls.classList.remove("hidden");
+      DOM.storyEndView.classList.remove("active");
+
+      const record = AppState.dialogueRecords[clampedIndex];
+      if (typeof updateStoryBackgroundForSpeaker === "function") updateStoryBackgroundForSpeaker(record.sender);
+      DOM.storyTime.textContent = record.time;
+      updateProgressBarUI(clampedIndex, total);
+      DOM.dialogueSender.textContent = record.sender;
+      DOM.dialogueBadge.textContent = record.badge || "";
+
+      DOM.btnPrevLine.disabled = clampedIndex === 0;
+      DOM.btnNextLine.disabled = false;
+
+      if (skipTypewriter) {
+        stopTypewriter();
+        currentFullText = typeof record.text === "string" ? record.text : "";
+        DOM.dialogueText.textContent = currentFullText;
+        DOM.dialogueText.scrollTop = 0;
+        DOM.dialogueNextHint.classList.add("visible");
+      } else {
+        startTypewriter(record.text);
+      }
+
+      if (!skipSave) saveCurrentReadingProgress(completed);
+    }
+
+    function showStoryEnd() {
+      stopTypewriter();
+      AppState.isEnded = true;
+      DOM.dialogueNextHint.classList.remove("visible");
+      DOM.storyPlayerView.classList.add("hidden");
+      DOM.storyControls.classList.add("hidden");
+      DOM.storyEndView.classList.add("active");
+      saveCurrentReadingProgress(true);
+    }
+
+    function handleAdvanceStory() {
+      if (AppState.isEnded || !AppState.dialogueRecords.length) return;
+      if (AppState.isTyping) {
+        finishTypingImmediately();
+        return;
+      }
+      if (AppState.currentLineIndex >= AppState.dialogueRecords.length - 1) {
+        showStoryEnd();
+      } else {
+        renderCurrentLine(AppState.currentLineIndex + 1);
+      }
+    }
+
+    function handlePrevLine() {
+      if (!AppState.dialogueRecords.length) return;
+      if (AppState.isEnded) {
+        renderCurrentLine(AppState.dialogueRecords.length - 1, { completed: false });
+        return;
+      }
+      if (AppState.currentLineIndex > 0) {
+        renderCurrentLine(AppState.currentLineIndex - 1, { completed: false });
+      }
+    }
+
+    async function openStoryForSelectedDate() {
+      const { year, month, day } = AppState.selectedDate;
+      const dateKey = `${year}-${padZero(month)}-${padZero(day)}`;
+      DOM.storyDateLabel.textContent = `${year} / ${padZero(month)} / ${padZero(day)}`;
+      AppState.activeDateKey = dateKey;
+      AppState.dialogueRecords = await getMessagesForDateLazy(dateKey);
+
+      if (!AppState.dialogueRecords.length) {
+        renderEmptyState(dateKey);
+      } else {
+        const existing = AppState.readingProgress.progress[dateKey];
+        if (existing && !existing.completed && Number.isFinite(Number(existing.index))) {
+          const safeIndex = Math.max(0, Math.min(AppState.dialogueRecords.length - 1, Number(existing.index)));
+          renderCurrentLine(safeIndex, { skipTypewriter: safeIndex > 0 });
+        } else {
+          renderCurrentLine(0, { completed: false });
+        }
+      }
+      switchScreen("screen-story-player");
+    }
+
+    function switchScreen(targetScreenId) {
+      const targetElement = document.getElementById(targetScreenId);
+      if (!targetElement) return;
+      if (targetScreenId !== "screen-story-player") {
+        if (AppState.currentScreen === "screen-story-player") {
+          saveCurrentReadingProgress();
+        }
+        stopTypewriter();
+      }
+
+      DOM.screens.forEach((screen) => screen.classList.remove("active"));
+      targetElement.classList.add("active");
+      AppState.currentScreen = targetScreenId;
+
+      if (targetScreenId === "screen-home" && typeof showCoverBackground === "function") showCoverBackground();
+      if (targetScreenId === "screen-home") {
+        updateResumeUI();
+      } else if (targetScreenId === "screen-date-picker") {
+        updateSelectedDateCountHint();
+        markDayWheelWithRecords();
+        requestAnimationFrame(() => {
+          scrollToWheelIndex(DOM.wheelYear, AppState.selectedDate.year - PICKER_CONFIG.minYear, false);
+          scrollToWheelIndex(DOM.wheelMonth, AppState.selectedDate.month - 1, false);
+          scrollToWheelIndex(DOM.wheelDay, AppState.selectedDate.day - 1, false);
+        });
+      }
+    }
+
+    function bindEvents() {
+      const openFilePicker = () => DOM.jsonFileInput.click();
+      DOM.btnImportJsonHome.addEventListener("click", openFilePicker);
+      DOM.btnImportJsonPicker.addEventListener("click", openFilePicker);
+      DOM.jsonFileInput.addEventListener("change", (e) => handleFilesSelected(e.target.files));
+      DOM.btnClearArchive.addEventListener("click", handleClearArchive);
+      DOM.btnClearProgress.addEventListener("click", handleClearProgress);
+
+      DOM.btnCancelImport.addEventListener("click", () => {
+        AppState.cancelImportRequested = true;
+        DOM.btnCancelImport.disabled = true;
+        DOM.importModalCurrentFile.textContent = "正在停止（等待目前檔案處理完成）...";
+      });
+      DOM.btnCloseImportModal.addEventListener("click", () => {
+        DOM.importModal.classList.remove("active");
+      });
+
+      DOM.btnStartMemory.addEventListener("click", () => switchScreen("screen-date-picker"));
+      DOM.btnResumeMemory.addEventListener("click", handleResumeLastMemory);
+      DOM.btnBackToHome.addEventListener("click", () => switchScreen("screen-home"));
+      DOM.btnSearchMemory.addEventListener("click", openStoryForSelectedDate);
+
+      DOM.btnBackToPicker.addEventListener("click", (e) => {
+        e.stopPropagation();
+        switchScreen("screen-date-picker");
+      });
+      DOM.btnEndBackToPicker.addEventListener("click", (e) => {
+        e.stopPropagation();
+        switchScreen("screen-date-picker");
+      });
+      DOM.btnReplayStory.addEventListener("click", (e) => {
+        e.stopPropagation();
+        renderCurrentLine(0, { completed: false });
+      });
+      DOM.btnPrevLine.addEventListener("click", (e) => {
+        e.stopPropagation();
+        handlePrevLine();
+      });
+      DOM.btnNextLine.addEventListener("click", (e) => {
+        e.stopPropagation();
+        handleAdvanceStory();
+      });
+
+      DOM.dialogueText.addEventListener("touchstart", (e) => {
+        isPointerDownInText = true;
+        textDidScroll = false;
+        textTouchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      DOM.dialogueText.addEventListener("touchmove", (e) => {
+        if (!isPointerDownInText) return;
+        if (Math.abs(e.touches[0].clientY - textTouchStartY) > 6) textDidScroll = true;
+      }, { passive: true });
+
+      DOM.dialogueText.addEventListener("touchend", () => {
+        isPointerDownInText = false;
+      });
+
+      DOM.dialogueText.addEventListener("click", (e) => {
+        if (textDidScroll) {
+          e.stopPropagation();
+          textDidScroll = false;
+        }
+      });
+
+      DOM.screenStoryPlayer.addEventListener("click", handleAdvanceStory);
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden" && AppState.currentScreen === "screen-story-player") {
+          saveCurrentReadingProgress();
+        }
+      });
+      window.addEventListener("pagehide", () => {
+        if (AppState.currentScreen === "screen-story-player") saveCurrentReadingProgress();
+      });
+      window.addEventListener("beforeunload", () => {
+        if (AppState.currentScreen === "screen-story-player") saveCurrentReadingProgress();
+      });
+    }
+
+    async function initApp() {
+      AppState.readingProgress = loadReadingProgressFromStorage();
+      initDateWheels();
+      bindEvents();
+      updateResumeUI();
+      switchScreen("screen-home");
+      await restoreIndexFromIndexedDB();
+    }
+
+    window.addEventListener("DOMContentLoaded", initApp);
+
+    /* ==========================================================================
+       v1.4：回憶時間軸、全域關鍵字搜尋、隨機回憶
+       ========================================================================== */
+    const V14State = {
+      isSearching: false,
+      cancelSearchRequested: false,
+      searchResults: [],
+      searchRenderedCount: 0,
+      searchPageSize: 30,
+      searchQueryRaw: "",
+      searchDebounceTimer: null,
+      currentRandomDateKey: null,
+      expandedYears: new Set(),
+      expandedMonths: new Set()
+    };
+
+    const V14DOM = {
+      btnOpenTimeline: document.getElementById("btn-open-timeline"),
+      btnOpenSearch: document.getElementById("btn-open-search"),
+      btnOpenRandom: document.getElementById("btn-open-random"),
+      btnTimelineBack: document.getElementById("btn-timeline-back"),
+      timelineSubtitle: document.getElementById("timeline-subtitle"),
+      timelineContainer: document.getElementById("timeline-container"),
+      btnSearchBack: document.getElementById("btn-search-back"),
+      globalSearchInput: document.getElementById("global-search-input"),
+      btnRunSearch: document.getElementById("btn-run-search"),
+      btnCancelSearch: document.getElementById("btn-cancel-search"),
+      searchTrimQuery: document.getElementById("search-trim-query"),
+      searchStatusLine: document.getElementById("search-status-line"),
+      searchResultsContainer: document.getElementById("search-results-container"),
+      btnRandomBack: document.getElementById("btn-random-back"),
+      randomDateDisplay: document.getElementById("random-date-display"),
+      randomCountDisplay: document.getElementById("random-count-display"),
+      btnRandomEnter: document.getElementById("btn-random-enter"),
+      btnRandomReroll: document.getElementById("btn-random-reroll")
+    };
+
+    async function openStoryByDateKey(dateKey, targetMessageRef = null) {
+      const list = await getMessagesForDateLazy(dateKey);
+      const parts = dateKey.split("-");
+      if (parts.length === 3) {
+        const y = Number(parts[0]);
+        const m = Number(parts[1]);
+        const d = Number(parts[2]);
+        if (y >= PICKER_CONFIG.minYear && y <= PICKER_CONFIG.maxYear) {
+          AppState.selectedDate.year = y;
+          AppState.selectedDate.month = m;
+          AppState.selectedDate.day = d;
+          updateDateDisplay();
+        }
+      }
+
+      DOM.storyDateLabel.textContent = dateKey.replace(/-/g, " / ");
+      AppState.activeDateKey = dateKey;
+      AppState.dialogueRecords = list;
+
+      if (!list.length) {
+        renderEmptyState(dateKey);
+      } else if (targetMessageRef) {
+        const targetIdx = list.findIndex(
+          (item) => item._fileId === targetMessageRef.fileId && item._originalIndex === targetMessageRef.originalIndex
+        );
+        const safeIdx = targetIdx >= 0 ? targetIdx : 0;
+        renderCurrentLine(safeIdx, { skipTypewriter: true, skipSave: true });
+      } else {
+        const existing = AppState.readingProgress.progress[dateKey];
+        if (existing && !existing.completed && Number.isFinite(Number(existing.index))) {
+          const safeIndex = Math.max(0, Math.min(list.length - 1, Number(existing.index)));
+          renderCurrentLine(safeIndex, { skipTypewriter: safeIndex > 0 });
+        } else {
+          renderCurrentLine(0, { completed: false });
+        }
+      }
+      switchScreen("screen-story-player");
+    }
+
+    function renderTimelineView() {
+      const container = V14DOM.timelineContainer;
+      container.innerHTML = "";
+
+      const dateKeys = Object.keys(AppState.dateCounts)
+        .filter((dk) => AppState.dateCounts[dk] && AppState.dateCounts[dk].count > 0)
+        .sort();
+
+      if (!dateKeys.length) {
+        const empty = document.createElement("div");
+        empty.className = "timeline-empty-note";
+        empty.textContent = "目前尚未匯入任何聊天紀錄。";
+        container.appendChild(empty);
+        V14DOM.timelineSubtitle.textContent = "尚無聊天紀錄";
+        return;
+      }
+
+      V14DOM.timelineSubtitle.textContent = `共 ${dateKeys.length} 個有紀錄的日期（由早到晚）`;
+
+      const tree = {};
+      dateKeys.forEach((dk) => {
+        const [y, m] = dk.split("-");
+        if (!tree[y]) tree[y] = {};
+        if (!tree[y][m]) tree[y][m] = [];
+        tree[y][m].push(dk);
+      });
+
+      const years = Object.keys(tree).sort();
+      if (V14State.expandedYears.size === 0 && years.length > 0) {
+        V14State.expandedYears.add(years[0]);
+      }
+
+      years.forEach((y) => {
+        const yearGroup = document.createElement("div");
+        yearGroup.className = "timeline-year-group";
+
+        const yearMonths = Object.keys(tree[y]).sort();
+        let yearTotal = 0;
+        yearMonths.forEach((m) => {
+          tree[y][m].forEach((dk) => { yearTotal += AppState.dateCounts[dk].count; });
+        });
+
+        const yearBtn = document.createElement("button");
+        yearBtn.type = "button";
+        yearBtn.className = "timeline-year-header";
+        const isYearOpen = V14State.expandedYears.has(y);
+        const yearLabel = document.createElement("span");
+        yearLabel.textContent = `${isYearOpen ? "▾" : "▸"} ${y} 年`;
+        const yearCount = document.createElement("span");
+        yearCount.className = "timeline-count-pill";
+        yearCount.textContent = `${yearTotal} 筆`;
+        yearBtn.appendChild(yearLabel);
+        yearBtn.appendChild(yearCount);
+
+        yearBtn.addEventListener("click", () => {
+          if (V14State.expandedYears.has(y)) V14State.expandedYears.delete(y);
+          else V14State.expandedYears.add(y);
+          renderTimelineView();
+        });
+        yearGroup.appendChild(yearBtn);
+
+        if (isYearOpen) {
+          yearMonths.forEach((m) => {
+            const ymKey = `${y}-${m}`;
+            const days = tree[y][m];
+            let monthTotal = 0;
+            days.forEach((dk) => { monthTotal += AppState.dateCounts[dk].count; });
+
+            const monthBtn = document.createElement("button");
+            monthBtn.type = "button";
+            monthBtn.className = "timeline-month-header";
+            const isMonthOpen = V14State.expandedMonths.has(ymKey);
+            const mLabel = document.createElement("span");
+            mLabel.textContent = `${isMonthOpen ? "▾" : "▸"} ${Number(m)} 月（${days.length} 天）`;
+            const mCount = document.createElement("span");
+            mCount.className = "timeline-count-pill";
+            mCount.textContent = `${monthTotal} 筆`;
+            monthBtn.appendChild(mLabel);
+            monthBtn.appendChild(mCount);
+
+            monthBtn.addEventListener("click", () => {
+              if (V14State.expandedMonths.has(ymKey)) V14State.expandedMonths.delete(ymKey);
+              else V14State.expandedMonths.add(ymKey);
+              renderTimelineView();
+            });
+            yearGroup.appendChild(monthBtn);
+
+            if (isMonthOpen) {
+              const dayList = document.createElement("div");
+              dayList.className = "timeline-day-list";
+              days.forEach((dk) => {
+                const count = AppState.dateCounts[dk].count;
+                const dBtn = document.createElement("button");
+                dBtn.type = "button";
+                dBtn.className = "timeline-day-btn";
+                const dText = document.createElement("span");
+                dText.textContent = formatDateKeyForDisplay(dk);
+                const dCount = document.createElement("span");
+                dCount.className = "timeline-count-pill";
+                dCount.textContent = `${count} 則`;
+                dBtn.appendChild(dText);
+                dBtn.appendChild(dCount);
+                dBtn.addEventListener("click", () => openStoryByDateKey(dk));
+                dayList.appendChild(dBtn);
+              });
+              yearGroup.appendChild(dayList);
+            }
+          });
+        }
+
+        container.appendChild(yearGroup);
+      });
+    }
+
+    function appendHighlightedText(parentEl, rawText, query) {
+      if (!query) {
+        parentEl.appendChild(document.createTextNode(rawText));
+        return;
+      }
+      const lowerText = rawText.toLowerCase();
+      const lowerQuery = query.toLowerCase();
+      let pos = 0;
+      while (pos < rawText.length) {
+        const idx = lowerText.indexOf(lowerQuery, pos);
+        if (idx === -1) {
+          parentEl.appendChild(document.createTextNode(rawText.slice(pos)));
+          break;
+        }
+        if (idx > pos) {
+          parentEl.appendChild(document.createTextNode(rawText.slice(pos, idx)));
+        }
+        const mark = document.createElement("mark");
+        mark.className = "search-highlight";
+        mark.textContent = rawText.slice(idx, idx + query.length);
+        parentEl.appendChild(mark);
+        pos = idx + query.length;
+      }
+    }
+
+    function renderMoreSearchResults() {
+      const container = V14DOM.searchResultsContainer;
+      const oldMore = container.querySelector(".search-load-more-wrap");
+      if (oldMore) oldMore.remove();
+
+      const total = V14State.searchResults.length;
+      const nextEnd = Math.min(total, V14State.searchRenderedCount + V14State.searchPageSize);
+
+      for (let i = V14State.searchRenderedCount; i < nextEnd; i++) {
+        const r = V14State.searchResults[i];
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "search-result-card";
+
+        const meta = document.createElement("div");
+        meta.className = "search-result-meta";
+        const leftMeta = document.createElement("span");
+        leftMeta.textContent = `${r.dateKey} ${r.time}`;
+        const rightMeta = document.createElement("span");
+        rightMeta.textContent = r.sender;
+        meta.appendChild(leftMeta);
+        meta.appendChild(rightMeta);
+
+        const body = document.createElement("div");
+        body.className = "search-result-text";
+        appendHighlightedText(body, r.rawContent, V14State.searchQueryRaw);
+
+        card.appendChild(meta);
+        card.appendChild(body);
+        card.addEventListener("click", () => {
+          openStoryByDateKey(r.dateKey, { fileId: r.fileId, originalIndex: r.originalIndex });
+        });
+        container.appendChild(card);
+      }
+
+      V14State.searchRenderedCount = nextEnd;
+
+      if (nextEnd < total) {
+        const wrap = document.createElement("div");
+        wrap.className = "search-load-more-wrap";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-outline btn-subtle";
+        btn.textContent = `載入更多（${nextEnd} / ${total}）`;
+        btn.addEventListener("click", renderMoreSearchResults);
+        wrap.appendChild(btn);
+        container.appendChild(wrap);
+      }
+    }
+
+    async function runGlobalSearch() {
+      if (V14State.isSearching) return;
+      const rawInput = V14DOM.globalSearchInput.value;
+      const query = V14DOM.searchTrimQuery.checked ? rawInput.trim() : rawInput;
+      if (!query) {
+        V14DOM.searchStatusLine.textContent = "請輸入要搜尋的關鍵字";
+        V14DOM.searchResultsContainer.innerHTML = "";
+        return;
+      }
+
+      if (!AppState.filesMeta.length) {
+        V14DOM.searchStatusLine.textContent = "尚未匯入聊天資料";
+        V14DOM.searchResultsContainer.innerHTML = "";
+        return;
+      }
+
+      V14State.isSearching = true;
+      V14State.cancelSearchRequested = false;
+      V14State.searchResults = [];
+      V14State.searchRenderedCount = 0;
+      V14State.searchQueryRaw = query;
+      V14DOM.searchResultsContainer.innerHTML = "";
+      V14DOM.btnRunSearch.hidden = true;
+      V14DOM.btnCancelSearch.hidden = false;
+      V14DOM.searchStatusLine.textContent = "搜尋中...";
+
+      const lowerQuery = query.toLowerCase();
+      const sortedMeta = [...AppState.filesMeta].sort((a, b) => a.id - b.id);
+      const hits = [];
+
+      for (let fIdx = 0; fIdx < sortedMeta.length; fIdx++) {
+        if (V14State.cancelSearchRequested) break;
+        const meta = sortedMeta[fIdx];
+        V14DOM.searchStatusLine.textContent = `搜尋中（${fIdx + 1} / ${sortedMeta.length} 份檔案）…`;
+        await yieldToMainThread();
+
+        const rec = await loadFileByIdFromDB(meta.id);
+        if (!rec || !rec.rawJsonText) continue;
+
+        let parsed;
+        try {
+          parsed = JSON.parse(rec.rawJsonText);
+        } catch (_) {
+          continue;
+        }
+        const messages = Array.isArray(parsed?.messages) ? parsed.messages : [];
+        for (let i = 0; i < messages.length; i++) {
+          const msg = messages[i];
+          if (typeof msg.content !== "string") continue;
+          const decoded = decodeMessengerText(msg.content);
+          if (decoded.toLowerCase().includes(lowerQuery)) {
+            const ts = Number(msg.timestamp_ms || 0);
+            const { dateKey, timeStr } = formatTaiwanTimestamp(ts);
+            if (!dateKey) continue;
+            const sender = typeof msg.sender_name === "string"
+              ? decodeMessengerText(msg.sender_name)
+              : "未知對象";
+            hits.push({
+              timestampMs: ts,
+              fileId: meta.id,
+              originalIndex: i,
+              dateKey,
+              time: timeStr,
+              sender,
+              rawContent: decoded
+            });
+          }
+          if (i > 0 && i % 400 === 0) await yieldToMainThread();
+        }
+      }
+
+      hits.sort((a, b) => {
+        if (a.timestampMs !== b.timestampMs) return a.timestampMs - b.timestampMs;
+        if (a.fileId !== b.fileId) return a.fileId - b.fileId;
+        return a.originalIndex - b.originalIndex;
+      });
+
+      V14State.searchResults = hits;
+      V14State.isSearching = false;
+      V14DOM.btnRunSearch.hidden = false;
+      V14DOM.btnCancelSearch.hidden = true;
+
+      if (V14State.cancelSearchRequested) {
+        V14DOM.searchStatusLine.textContent = `已取消搜尋（已找到 ${hits.length} 筆）`;
+      } else if (!hits.length) {
+        V14DOM.searchStatusLine.textContent = "找不到符合的訊息";
+      } else {
+        V14DOM.searchStatusLine.textContent = `搜尋完成，共 ${hits.length} 筆結果（由早到晚）`;
+      }
+
+      if (hits.length) renderMoreSearchResults();
+    }
+
+    function rollRandomMemoryDate() {
+      const availableDates = Object.keys(AppState.dateCounts).filter(
+        (dk) => AppState.dateCounts[dk] && AppState.dateCounts[dk].count > 0
+      );
+      if (!availableDates.length) {
+        V14State.currentRandomDateKey = null;
+        V14DOM.randomDateDisplay.textContent = "尚無紀錄";
+        V14DOM.randomCountDisplay.textContent = "尚未有可抽選的對話日期";
+        V14DOM.btnRandomEnter.hidden = true;
+        return;
+      }
+
+      let picked = availableDates[Math.floor(Math.random() * availableDates.length)];
+      if (availableDates.length > 1 && picked === V14State.currentRandomDateKey) {
+        picked = availableDates[(availableDates.indexOf(picked) + 1) % availableDates.length];
+      }
+      V14State.currentRandomDateKey = picked;
+      const count = AppState.dateCounts[picked].count;
+      V14DOM.randomDateDisplay.textContent = formatDateKeyForDisplay(picked);
+      V14DOM.randomCountDisplay.textContent = `這一天共有 ${count} 則真實對話紀錄`;
+      V14DOM.btnRandomEnter.hidden = false;
+    }
+
+    function bindV14Events() {
+      V14DOM.btnOpenTimeline.addEventListener("click", () => {
+        renderTimelineView();
+        switchScreen("screen-timeline");
+      });
+      V14DOM.btnTimelineBack.addEventListener("click", () => switchScreen("screen-home"));
+
+      V14DOM.btnOpenSearch.addEventListener("click", () => switchScreen("screen-search"));
+      V14DOM.btnSearchBack.addEventListener("click", () => {
+        V14State.cancelSearchRequested = true;
+        switchScreen("screen-home");
+      });
+      V14DOM.btnRunSearch.addEventListener("click", runGlobalSearch);
+      V14DOM.btnCancelSearch.addEventListener("click", () => {
+        V14State.cancelSearchRequested = true;
+      });
+      V14DOM.globalSearchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          runGlobalSearch();
+        }
+      });
+
+      V14DOM.btnOpenRandom.addEventListener("click", () => {
+        rollRandomMemoryDate();
+        switchScreen("screen-random");
+      });
+      V14DOM.btnRandomBack.addEventListener("click", () => switchScreen("screen-home"));
+      V14DOM.btnRandomReroll.addEventListener("click", rollRandomMemoryDate);
+      V14DOM.btnRandomEnter.addEventListener("click", () => {
+        if (V14State.currentRandomDateKey) {
+          openStoryByDateKey(V14State.currentRandomDateKey);
+        }
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", bindV14Events);
+
+    /* ==========================================================================
+       v1.5：角色照片動態回憶系統
+       ========================================================================== */
+    const PHOTO_PREFS_KEY = "memoryJournalPhotoPrefsV1";
+    const PHOTO_CATEGORIES = [
+      { key: "cover", title: "A. 首頁封面照片", desc: "用於《時光對話簿》首頁的動態合照封面。" },
+      { key: "Roger Hsieh", title: "B. Roger 專屬照片", desc: "當發話者為 Roger Hsieh 時自動顯示。" },
+      { key: "妮", title: "C. 妮專屬照片", desc: "當發話者為 妮 時自動顯示。" },
+      { key: "shared", title: "D. 共同回憶照片", desc: "系統訊息、未知發話者或未設定照片者的備援背景。" }
+    ];
+
+    const PhotoState = {
+      prefs: {
+        enabled: true,
+        motion: "normal",
+        brightness: 0.68,
+        switchMode: "fixed"
+      },
+      buckets: { cover: [], "Roger Hsieh": [], "妮": [], shared: [] },
+      seqIndex: { cover: 0, "Roger Hsieh": 0, "妮": 0, shared: 0 },
+      activeSlot: "a",
+      currentCategoryShown: null,
+      currentPhotoIdShown: null,
+      uploadTargetCategory: "cover",
+      particlesRaf: null
+    };
+
+    const PhotoDOM = {
+      viewport: document.querySelector(".app-viewport"),
+      slotA: document.getElementById("photo-slot-a"),
+      slotB: document.getElementById("photo-slot-b"),
+      blurA: document.getElementById("photo-blur-a"),
+      mainA: document.getElementById("photo-main-a"),
+      blurB: document.getElementById("photo-blur-b"),
+      mainB: document.getElementById("photo-main-b"),
+      canvas: document.getElementById("particles-canvas"),
+      btnOpen: document.getElementById("btn-open-photo-settings"),
+      btnBack: document.getElementById("btn-photo-settings-back"),
+      uploadInput: document.getElementById("photo-upload-input"),
+      categoriesContainer: document.getElementById("photo-categories-container"),
+      prefEnabled: document.getElementById("pref-photo-enabled"),
+      prefMotion: document.getElementById("pref-motion-level"),
+      prefBrightness: document.getElementById("pref-photo-brightness"),
+      prefSwitchMode: document.getElementById("pref-switch-mode")
+    };
+
+    function loadPhotoPrefs() {
+      try {
+        const raw = window.localStorage.getItem(PHOTO_PREFS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          PhotoState.prefs = { ...PhotoState.prefs, ...parsed };
+        }
+      } catch (_) {}
+      applyPhotoPrefsToUI();
+    }
+
+    function savePhotoPrefs() {
+      try {
+        window.localStorage.setItem(PHOTO_PREFS_KEY, JSON.stringify(PhotoState.prefs));
+      } catch (_) {}
+      applyPhotoPrefsToUI();
+    }
+
+    function applyPhotoPrefsToUI() {
+      PhotoDOM.prefEnabled.checked = Boolean(PhotoState.prefs.enabled);
+      PhotoDOM.prefMotion.value = PhotoState.prefs.motion || "normal";
+      PhotoDOM.prefBrightness.value = String(PhotoState.prefs.brightness ?? 0.68);
+      PhotoDOM.prefSwitchMode.value = PhotoState.prefs.switchMode || "fixed";
+
+      PhotoDOM.viewport.classList.remove("motion-normal", "motion-light", "motion-off");
+      PhotoDOM.viewport.classList.add(`motion-${PhotoState.prefs.motion || "normal"}`);
+      PhotoDOM.viewport.style.setProperty("--photo-brightness", String(PhotoState.prefs.brightness ?? 0.68));
+
+      if (!PhotoState.prefs.enabled) {
+        PhotoDOM.slotA.classList.remove("active");
+        PhotoDOM.slotB.classList.remove("active");
+        PhotoState.currentPhotoIdShown = null;
+      } else if (AppState.currentScreen === "screen-home") {
+        showCoverBackground();
+      }
+      updateParticlesLoop();
+    }
+
+    async function compressImageBlobIfNeeded(file) {
+      return new Promise((resolve) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const maxDim = 1600;
+          let { width, height } = img;
+          if (width <= maxDim && height <= maxDim && file.size < 900 * 1024) {
+            resolve(file);
+            return;
+          }
+          if (width > height && width > maxDim) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else if (height > maxDim) {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob((blob) => resolve(blob || file), "image/jpeg", 0.86);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(file);
+        };
+        img.src = url;
+      });
+    }
+
+    async function loadAllPhotosFromDB() {
+      if (!isIndexedDBSupported()) return;
+      try {
+        const db = await openArchiveDB();
+        if (!db.objectStoreNames.contains(DB_CONFIG.photosStore)) {
+          db.close();
+          return;
+        }
+        const rows = await new Promise((resolve, reject) => {
+          const tx = db.transaction(DB_CONFIG.photosStore, "readonly");
+          const req = tx.objectStore(DB_CONFIG.photosStore).getAll();
+          req.onsuccess = (e) => resolve(e.target.result || []);
+          req.onerror = (e) => reject(e.target.error);
+          tx.oncomplete = () => db.close();
+        });
+
+        Object.values(PhotoState.buckets).forEach((arr) => {
+          arr.forEach((p) => { if (p.url) URL.revokeObjectURL(p.url); });
+        });
+
+        PhotoState.buckets = { cover: [], "Roger Hsieh": [], "妮": [], shared: [] };
+        rows.sort((a, b) => (a.order ?? a.id) - (b.order ?? b.id));
+        rows.forEach((r) => {
+          const cat = PhotoState.buckets[r.category] ? r.category : "shared";
+          PhotoState.buckets[cat].push({
+            id: r.id,
+            category: cat,
+            blob: r.blob,
+            url: URL.createObjectURL(r.blob),
+            order: r.order ?? r.id
+          });
+        });
+
+        renderPhotoSettingsUI();
+        if (AppState.currentScreen === "screen-home") showCoverBackground();
+      } catch (err) {
+        console.warn("讀取角色照片失敗：", err);
+      }
+    }
+
+    async function addPhotosToCategory(category, fileList) {
+      if (!fileList || !fileList.length) return;
+      try {
+        const db = await openArchiveDB();
+        for (const file of Array.from(fileList)) {
+          const blob = await compressImageBlobIfNeeded(file);
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(DB_CONFIG.photosStore, "readwrite");
+            tx.objectStore(DB_CONFIG.photosStore).add({
+              category,
+              blob,
+              order: Date.now()
+            });
+            tx.oncomplete = () => resolve();
+            tx.onerror = (e) => reject(e.target.error);
+          });
+        }
+        db.close();
+        await loadAllPhotosFromDB();
+        showPickerToast("照片已儲存至本機");
+      } catch (err) {
+        window.alert("上傳照片失敗：" + (err?.message || "未知錯誤"));
+      }
+      PhotoDOM.uploadInput.value = "";
+    }
+
+    async function deletePhotoById(id) {
+      try {
+        const db = await openArchiveDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(DB_CONFIG.photosStore, "readwrite");
+          tx.objectStore(DB_CONFIG.photosStore).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = (e) => reject(e.target.error);
+        });
+        db.close();
+        await loadAllPhotosFromDB();
+      } catch (err) {
+        window.alert("刪除照片失敗：" + (err?.message || "未知錯誤"));
+      }
+    }
+
+    function pickPhotoFromCategory(cat) {
+      const list = PhotoState.buckets[cat];
+      if (!list || !list.length) return null;
+      if (list.length === 1 || PhotoState.prefs.switchMode === "fixed") {
+        return list[0];
+      }
+      if (PhotoState.prefs.switchMode === "random") {
+        return list[Math.floor(Math.random() * list.length)];
+      }
+      const idx = (PhotoState.seqIndex[cat] || 0) % list.length;
+      PhotoState.seqIndex[cat] = idx + 1;
+      return list[idx];
+    }
+
+    function crossFadeToPhoto(photoObj, categoryKey) {
+      if (!PhotoState.prefs.enabled || !photoObj) {
+        PhotoDOM.slotA.classList.remove("active");
+        PhotoDOM.slotB.classList.remove("active");
+        PhotoState.currentPhotoIdShown = null;
+        PhotoState.currentCategoryShown = null;
+        return;
+      }
+
+      if (PhotoState.currentPhotoIdShown === photoObj.id) return;
+
+      const nextSlot = PhotoState.activeSlot === "a" ? "b" : "a";
+      const targetBlur = nextSlot === "a" ? PhotoDOM.blurA : PhotoDOM.blurB;
+      const targetMain = nextSlot === "a" ? PhotoDOM.mainA : PhotoDOM.mainB;
+      const targetEl = nextSlot === "a" ? PhotoDOM.slotA : PhotoDOM.slotB;
+      const oldEl = PhotoState.activeSlot === "a" ? PhotoDOM.slotA : PhotoDOM.slotB;
+
+      targetBlur.src = photoObj.url;
+      targetMain.src = photoObj.url;
+      targetEl.classList.add("active");
+      oldEl.classList.remove("active");
+
+      PhotoState.activeSlot = nextSlot;
+      PhotoState.currentPhotoIdShown = photoObj.id;
+      PhotoState.currentCategoryShown = categoryKey;
+    }
+
+    function showCoverBackground() {
+      const cover = pickPhotoFromCategory("cover") || pickPhotoFromCategory("shared");
+      crossFadeToPhoto(cover, "cover");
+    }
+
+    function updateStoryBackgroundForSpeaker(senderName) {
+      if (!PhotoState.prefs.enabled) return;
+      let targetCat = "shared";
+      if (senderName === "Roger Hsieh" && PhotoState.buckets["Roger Hsieh"].length > 0) {
+        targetCat = "Roger Hsieh";
+      } else if (senderName === "妮" && PhotoState.buckets["妮"].length > 0) {
+        targetCat = "妮";
+      } else if (PhotoState.buckets.shared.length > 0) {
+        targetCat = "shared";
+      } else if (PhotoState.buckets.cover.length > 0) {
+        targetCat = "cover";
+      }
+
+      if (targetCat === PhotoState.currentCategoryShown && PhotoState.prefs.switchMode === "fixed") {
+        return;
+      }
+      const photo = pickPhotoFromCategory(targetCat);
+      crossFadeToPhoto(photo, targetCat);
+    }
+
+    function renderPhotoSettingsUI() {
+      const container = PhotoDOM.categoriesContainer;
+      container.innerHTML = "";
+
+      PHOTO_CATEGORIES.forEach((catInfo) => {
+        const group = document.createElement("div");
+        group.className = "photo-settings-group";
+
+        const header = document.createElement("div");
+        header.className = "photo-group-header";
+        const title = document.createElement("div");
+        title.className = "photo-group-title";
+        title.textContent = catInfo.title;
+        const addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.className = "btn-inline-import";
+        addBtn.textContent = "＋新增";
+        addBtn.addEventListener("click", () => {
+          PhotoState.uploadTargetCategory = catInfo.key;
+          PhotoDOM.uploadInput.click();
+        });
+        header.appendChild(title);
+        header.appendChild(addBtn);
+
+        const desc = document.createElement("div");
+        desc.className = "photo-group-desc";
+        desc.textContent = catInfo.desc;
+
+        group.appendChild(header);
+        group.appendChild(desc);
+
+        const list = PhotoState.buckets[catInfo.key] || [];
+        if (list.length) {
+          const grid = document.createElement("div");
+          grid.className = "photo-thumb-grid";
+          list.forEach((p) => {
+            const card = document.createElement("div");
+            card.className = "photo-thumb-card";
+            const img = document.createElement("img");
+            img.src = p.url;
+            img.alt = catInfo.title;
+            img.addEventListener("click", () => crossFadeToPhoto(p, catInfo.key));
+            const del = document.createElement("button");
+            del.type = "button";
+            del.className = "photo-thumb-del";
+            del.textContent = "×";
+            del.addEventListener("click", (e) => {
+              e.stopPropagation();
+              deletePhotoById(p.id);
+            });
+            card.appendChild(img);
+            card.appendChild(del);
+            grid.appendChild(card);
+          });
+          group.appendChild(grid);
+        }
+
+        container.appendChild(group);
+      });
+    }
+
+    const particles = Array.from({ length: 18 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.8 + Math.random() * 1.6,
+      vy: 0.00018 + Math.random() * 0.00028,
+      a: 0.15 + Math.random() * 0.35
+    }));
+
+    function updateParticlesLoop() {
+      if (PhotoState.particlesRaf) {
+        cancelAnimationFrame(PhotoState.particlesRaf);
+        PhotoState.particlesRaf = null;
+      }
+      const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const ctx = PhotoDOM.canvas.getContext("2d");
+      if (!ctx) return;
+
+      if (!PhotoState.prefs.enabled || PhotoState.prefs.motion === "off" || prefersReduced || document.visibilityState === "hidden") {
+        ctx.clearRect(0, 0, PhotoDOM.canvas.width, PhotoDOM.canvas.height);
+        return;
+      }
+
+      const draw = () => {
+        const w = PhotoDOM.canvas.width = PhotoDOM.viewport.clientWidth || 400;
+        const h = PhotoDOM.canvas.height = PhotoDOM.viewport.clientHeight || 800;
+        ctx.clearRect(0, 0, w, h);
+        for (const p of particles) {
+          p.y -= p.vy;
+          if (p.y < -0.02) {
+            p.y = 1.02;
+            p.x = Math.random();
+          }
+          ctx.beginPath();
+          ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(242, 214, 158, ${p.a})`;
+          ctx.fill();
+        }
+        PhotoState.particlesRaf = requestAnimationFrame(draw);
+      };
+      PhotoState.particlesRaf = requestAnimationFrame(draw);
+    }
+
+    function bindV15Events() {
+      PhotoDOM.btnOpen.addEventListener("click", () => {
+        renderPhotoSettingsUI();
+        switchScreen("screen-photo-settings");
+      });
+      PhotoDOM.btnBack.addEventListener("click", () => switchScreen("screen-home"));
+      PhotoDOM.uploadInput.addEventListener("change", (e) => {
+        addPhotosToCategory(PhotoState.uploadTargetCategory, e.target.files);
+      });
+
+      PhotoDOM.prefEnabled.addEventListener("change", () => {
+        PhotoState.prefs.enabled = PhotoDOM.prefEnabled.checked;
+        savePhotoPrefs();
+      });
+      PhotoDOM.prefMotion.addEventListener("change", () => {
+        PhotoState.prefs.motion = PhotoDOM.prefMotion.value;
+        savePhotoPrefs();
+      });
+      PhotoDOM.prefBrightness.addEventListener("input", () => {
+        PhotoState.prefs.brightness = Number(PhotoDOM.prefBrightness.value);
+        savePhotoPrefs();
+      });
+      PhotoDOM.prefSwitchMode.addEventListener("change", () => {
+        PhotoState.prefs.switchMode = PhotoDOM.prefSwitchMode.value;
+        savePhotoPrefs();
+      });
+
+      document.addEventListener("visibilitychange", updateParticlesLoop);
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      loadPhotoPrefs();
+      bindV15Events();
+      await loadAllPhotosFromDB();
+    });
+
+    /* ==========================================================================
+       角色登入狀態與全螢幕密碼頁控制（localStorage）
+       ========================================================================== */
+    const AuthDOM = {
+      viewport: document.querySelector(".app-viewport"),
+      passcodeScreen: document.getElementById("screen-passcode"),
+      dotsContainer: document.getElementById("passcode-dots"),
+      dots: document.querySelectorAll(".passcode-dot"),
+      messageEl: document.getElementById("passcode-message"),
+      keypadButtons: document.querySelectorAll(".keypad-btn[data-key]"),
+      btnDelete: document.getElementById("btn-passcode-delete"),
+      btnLogoutCorner: document.getElementById("btn-logout-corner"),
+      btnExitAdmin: document.getElementById("btn-exit-admin-mode")
+    };
+
+    let currentPasscodeInput = "";
+    let isCheckingPasscode = false;
+
+    function applyAppMode(role) {
+      if (role === "admin") {
+        AuthDOM.viewport.classList.remove("user-mode");
+        AuthDOM.viewport.classList.add("admin-mode");
+      } else {
+        AuthDOM.viewport.classList.remove("admin-mode");
+        AuthDOM.viewport.classList.add("user-mode");
+      }
+    }
+
+    function updatePasscodeDots() {
+      AuthDOM.dots.forEach((dot, idx) => {
+        if (idx < currentPasscodeInput.length) dot.classList.add("filled");
+        else dot.classList.remove("filled");
+      });
+    }
+
+    function showPasscodeMessage(msg) {
+      AuthDOM.messageEl.textContent = msg;
+      AuthDOM.messageEl.classList.add("show");
+    }
+
+    function clearPasscodeMessage() {
+      AuthDOM.messageEl.classList.remove("show");
+    }
+
+    function unlockWithRole(role) {
+      try {
+        window.localStorage.setItem(ACCESS_ROLE_STORAGE_KEY, role);
+      } catch (_) {}
+      applyAppMode(role);
+      AuthDOM.passcodeScreen.classList.add("is-unlocked");
+      currentPasscodeInput = "";
+      updatePasscodeDots();
+      clearPasscodeMessage();
+    }
+
+    function logoutToPasscode() {
+      try {
+        window.localStorage.removeItem(ACCESS_ROLE_STORAGE_KEY);
+      } catch (_) {}
+      applyAppMode("viewer");
+      switchScreen("screen-home");
+      currentPasscodeInput = "";
+      updatePasscodeDots();
+      clearPasscodeMessage();
+      AuthDOM.passcodeScreen.classList.remove("is-unlocked");
+    }
+
+    function handlePasscodeDigit(digit) {
+      if (isCheckingPasscode || currentPasscodeInput.length >= 4) return;
+      clearPasscodeMessage();
+      currentPasscodeInput += digit;
+      updatePasscodeDots();
+
+      if (currentPasscodeInput.length === 4) {
+        isCheckingPasscode = true;
+        const matchedRole = ACCESS_CODES[currentPasscodeInput];
+        if (matchedRole) {
+          setTimeout(() => {
+            unlockWithRole(matchedRole);
+            isCheckingPasscode = false;
+          }, 180);
+        } else {
+          AuthDOM.dotsContainer.classList.remove("shake");
+          void AuthDOM.dotsContainer.offsetWidth;
+          AuthDOM.dotsContainer.classList.add("shake");
+          showPasscodeMessage("密碼不對喔，再想一下我們的日子 ♡");
+          setTimeout(() => {
+            currentPasscodeInput = "";
+            updatePasscodeDots();
+            isCheckingPasscode = false;
+          }, 520);
+        }
+      }
+    }
+
+    function handlePasscodeDelete() {
+      if (isCheckingPasscode || !currentPasscodeInput.length) return;
+      clearPasscodeMessage();
+      currentPasscodeInput = currentPasscodeInput.slice(0, -1);
+      updatePasscodeDots();
+    }
+
+    function bindAuthEvents() {
+      AuthDOM.keypadButtons.forEach((btn) => {
+        btn.addEventListener("click", () => handlePasscodeDigit(btn.dataset.key));
+      });
+      AuthDOM.btnDelete.addEventListener("click", handlePasscodeDelete);
+      AuthDOM.btnLogoutCorner.addEventListener("click", logoutToPasscode);
+      if (AuthDOM.btnExitAdmin) {
+        AuthDOM.btnExitAdmin.addEventListener("click", logoutToPasscode);
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      bindAuthEvents();
+      let savedRole = null;
+      try {
+        savedRole = window.localStorage.getItem(ACCESS_ROLE_STORAGE_KEY);
+      } catch (_) {}
+
+      if (savedRole === "admin" || savedRole === "viewer") {
+        applyAppMode(savedRole);
+        AuthDOM.passcodeScreen.classList.add("is-unlocked");
+      } else {
+        applyAppMode("viewer");
+        AuthDOM.passcodeScreen.classList.remove("is-unlocked");
+      }
+    });
+
+    /* ==========================================================================
+       v1.7：回憶資料保險箱（僅管理者模式顯示與使用）
+       ========================================================================== */
+    const VAULT_FORMAT_VERSION = "memory-journal-vault-v1.7";
+    const VAULT_CHUNK_FILES = 8;
+
+    const VaultState = {
+      running: false,
+      cancelRequested: false,
+      pendingMode: "verify",
+      lastManifest: null
+    };
+
+    const VaultDOM = {
+      btnBackup: document.getElementById("btn-vault-backup"),
+      btnVerify: document.getElementById("btn-vault-verify"),
+      btnRestore: document.getElementById("btn-vault-restore"),
+      btnStats: document.getElementById("btn-vault-stats"),
+      btnExit: document.getElementById("btn-vault-exit"),
+      fileInput: document.getElementById("vault-backup-file-input"),
+      progressBox: document.getElementById("vault-progress-box"),
+      stageText: document.getElementById("vault-stage-text"),
+      pctText: document.getElementById("vault-pct-text"),
+      progressFill: document.getElementById("vault-progress-fill"),
+      detailText: document.getElementById("vault-detail-text"),
+      btnCancel: document.getElementById("btn-vault-cancel"),
+      reportBox: document.getElementById("vault-report-box")
+    };
+
+    function setVaultProgress(stage, pct, detail, showCancel = false) {
+      VaultDOM.progressBox.hidden = false;
+      VaultDOM.stageText.textContent = stage;
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      VaultDOM.pctText.textContent = `${clamped}%`;
+      VaultDOM.progressFill.style.width = `${clamped}%`;
+      VaultDOM.detailText.textContent = detail;
+      VaultDOM.btnCancel.hidden = !showCancel;
+    }
+
+    function setVaultReport(text) {
+      VaultDOM.reportBox.hidden = false;
+      VaultDOM.reportBox.textContent = text;
+    }
+
+    function formatBytes(bytes) {
+      const n = Number(bytes) || 0;
+      if (n < 1024) return `${n} B`;
+      if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+      if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+      return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || "");
+          const commaIdx = result.indexOf(",");
+          resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+        };
+        reader.onerror = () => reject(reader.error || new Error("讀取照片 Blob 失敗"));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function base64ToBlob(base64, mimeType = "image/jpeg") {
+      const binary = atob(base64);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: mimeType || "image/jpeg" });
+    }
+
+    async function readAllPhotoRowsFromDB() {
+      if (!isIndexedDBSupported()) return [];
+      const db = await openArchiveDB();
+      if (!db.objectStoreNames.contains(DB_CONFIG.photosStore)) {
+        db.close();
+        return [];
+      }
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_CONFIG.photosStore, "readonly");
+        const req = tx.objectStore(DB_CONFIG.photosStore).getAll();
+        req.onsuccess = (e) => {
+          db.close();
+          resolve(e.target.result || []);
+        };
+        req.onerror = (e) => {
+          db.close();
+          reject(e.target.error || new Error("讀取照片 store 失敗"));
+        };
+      });
+    }
+
+    async function countStoreRecords(storeName) {
+      if (!isIndexedDBSupported()) return 0;
+      const db = await openArchiveDB();
+      if (!db.objectStoreNames.contains(storeName)) {
+        db.close();
+        return 0;
+      }
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readonly");
+        const req = tx.objectStore(storeName).count();
+        req.onsuccess = (e) => {
+          db.close();
+          resolve(Number(e.target.result) || 0);
+        };
+        req.onerror = (e) => {
+          db.close();
+          reject(e.target.error);
+        };
+      });
+    }
+
+    async function showVaultStats() {
+      try {
+        setVaultProgress("統計中", 50, "正在讀取 IndexedDB 實際記錄數...", false);
+        const rawFilesCount = await countStoreRecords(DB_CONFIG.filesStore);
+        const dateIndexCount = await countStoreRecords(DB_CONFIG.dateIndexStore);
+        const photosCount = await countStoreRecords(DB_CONFIG.photosStore);
+        const progressEntries = Object.keys(AppState.readingProgress.progress || {}).length;
+        const rangeText = AppState.earliestDateKey && AppState.latestDateKey
+          ? `${AppState.earliestDateKey} ～ ${AppState.latestDateKey}`
+          : "尚無紀錄";
+
+        let quotaText = "瀏覽器未提供配額資訊";
+        if (navigator.storage && typeof navigator.storage.estimate === "function") {
+          const est = await navigator.storage.estimate();
+          quotaText = `已用 ${formatBytes(est.usage || 0)} / 配額 ${formatBytes(est.quota || 0)}`;
+        }
+
+        setVaultProgress("統計完成", 100, "已讀取本機實際統計", false);
+        setVaultReport(
+          `【目前資料容量與統計】\n` +
+          `• 有效訊息統計（首頁顯示）：${AppState.totalSavedMessages} 筆\n` +
+          `• rawJsonFiles 實際記錄數：${rawFilesCount} 份\n` +
+          `• dateIndex 實際記錄數：${dateIndexCount} 個日期\n` +
+          `• memPhotos 實際記錄數：${photosCount} 張\n` +
+          `• 閱讀進度筆數：${progressEntries} 筆\n` +
+          `• 日期範圍：${rangeText}\n` +
+          `• 儲存配額：${quotaText}`
+        );
+      } catch (err) {
+        setVaultProgress("統計失敗", 0, err?.message || "無法讀取統計", false);
+      }
+    }
+
+    function triggerDownloadBlob(blob, fileName) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 1500);
+    }
+
+    async function runVaultBackup() {
+      if (VaultState.running) return;
+      if (!isIndexedDBSupported()) {
+        setVaultReport("此瀏覽器不支援 IndexedDB，無法執行備份。");
+        return;
+      }
+
+      VaultState.running = true;
+      VaultState.cancelRequested = false;
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const rawFilesCount = await countStoreRecords(DB_CONFIG.filesStore);
+      const dateIndexCount = Object.keys(AppState.dateCounts || {}).length;
+      const progressEntries = Object.keys(AppState.readingProgress.progress || {}).length;
+
+      setVaultProgress("準備封存", 2, "正在讀取照片與設定...", true);
+      await yieldToMainThread();
+
+      let photoRows = [];
+      try {
+        photoRows = await readAllPhotoRowsFromDB();
+      } catch (err) {
+        VaultState.running = false;
+        setVaultProgress("備份失敗", 0, err?.message || "讀取照片失敗", false);
+        return;
+      }
+
+      const serializedPhotos = [];
+      for (let i = 0; i < photoRows.length; i++) {
+        if (VaultState.cancelRequested) {
+          VaultState.running = false;
+          setVaultProgress("已取消備份", 0, "原始資料完全未受影響。", false);
+          return;
+        }
+        const row = photoRows[i];
+        const b64 = row.blob ? await blobToBase64(row.blob) : "";
+        serializedPhotos.push({
+          id: row.id,
+          category: row.category || "shared",
+          order: row.order ?? row.id,
+          mimeType: row.blob?.type || "image/jpeg",
+          base64: b64
+        });
+        const pPct = 2 + Math.round(((i + 1) / Math.max(1, photoRows.length)) * 12);
+        setVaultProgress("封存照片", pPct, `已處理照片 ${i + 1} / ${photoRows.length}`, true);
+        await yieldToMainThread();
+      }
+
+      const fileIds = AppState.filesMeta.map((m) => m.id).sort((a, b) => a - b);
+      const totalParts = Math.max(1, Math.ceil(fileIds.length / VAULT_CHUNK_FILES));
+      const generatedAt = new Date().toISOString();
+      const volumeReports = [];
+      let exportedFilesCount = 0;
+
+      for (let partIdx = 0; partIdx < totalParts; partIdx++) {
+        if (VaultState.cancelRequested) {
+          VaultState.running = false;
+          setVaultProgress("已取消備份", 0, "已停止，原始資料完全未受影響。", false);
+          return;
+        }
+
+        const sliceIds = fileIds.slice(partIdx * VAULT_CHUNK_FILES, (partIdx + 1) * VAULT_CHUNK_FILES);
+        const lines = [];
+
+        for (let j = 0; j < sliceIds.length; j++) {
+          const fid = sliceIds[j];
+          const rec = await loadFileByIdFromDB(fid);
+          if (!rec) continue;
+          const entry = {
+            type: "rawJsonFile",
+            id: rec.id,
+            fileName: rec.fileName,
+            fileSize: rec.fileSize,
+            lastModified: rec.lastModified || 0,
+            importedAt: rec.importedAt || 0,
+            contentHash: rec.contentHash || "",
+            messageCount: rec.messageCount || 0,
+            earliestTimestampMs: rec.earliestTimestampMs || 0,
+            latestTimestampMs: rec.latestTimestampMs || 0,
+            dateCounts: rec.dateCounts || {},
+            participants: rec.participants || [],
+            rawJsonText: rec.rawJsonText || ""
+          };
+          lines.push(JSON.stringify(entry));
+          exportedFilesCount += 1;
+        }
+
+        const partPhotos = partIdx === 0 ? serializedPhotos : [];
+        const partProgress = partIdx === 0 ? AppState.readingProgress : { lastDate: null, progress: {} };
+        const partSettings = partIdx === 0 ? { photoPrefs: PhotoState.prefs } : {};
+
+        const payloadBlock = {
+          type: "vaultPayload",
+          photos: partPhotos,
+          progress: partProgress,
+          settings: partSettings
+        };
+        const payloadLine = JSON.stringify(payloadBlock);
+        const bodyForHash = lines.join("\n") + "\n" + payloadLine;
+        const sha256 = await computeSHA256(bodyForHash);
+
+        const manifest = {
+          format: VAULT_FORMAT_VERSION,
+          generatedAt,
+          partIndex: partIdx + 1,
+          totalParts,
+          dbName: DB_CONFIG.name,
+          dbVersion: DB_CONFIG.version,
+          stats: {
+            effectiveMessagesShown: AppState.totalSavedMessages,
+            rawFilesTotalInDB: rawFilesCount,
+            filesInThisPart: lines.length,
+            datesTotal: dateIndexCount,
+            photosInThisPart: partPhotos.length,
+            photosTotal: photoRows.length,
+            progressCount: progressEntries,
+            earliestDateKey: AppState.earliestDateKey,
+            latestDateKey: AppState.latestDateKey
+          },
+          integrity: {
+            algorithm: "SHA-256",
+            payloadSha256: sha256
+          }
+        };
+
+        const finalNdjson = JSON.stringify({ type: "manifest", manifest }) + "\n" + bodyForHash + "\n";
+        const outBlob = new Blob([finalNdjson], { type: "application/x-ndjson;charset=utf-8" });
+        const partSuffix = totalParts > 1 ? `-part${partIdx + 1}of${totalParts}` : "";
+        const fileName = `memory-backup-${todayStr}${partSuffix}.mjvault.ndjson`;
+
+        triggerDownloadBlob(outBlob, fileName);
+        volumeReports.push(`• ${fileName}（${formatBytes(outBlob.size)}，SHA-256: ${sha256.slice(0, 12)}…）`);
+
+        const pct = 15 + Math.round(((partIdx + 1) / totalParts) * 85);
+        setVaultProgress("產生備份卷", pct, `已匯出第 ${partIdx + 1} / ${totalParts} 卷`, true);
+        await yieldToMainThread();
+      }
+
+      VaultState.running = false;
+      const completedAt = new Date().toLocaleString("zh-TW");
+      setVaultProgress("備份完成", 100, `已匯出 ${totalParts} 卷`, false);
+      setVaultReport(
+        `【備份完成報告】\n` +
+        `• 完成時間：${completedAt}\n` +
+        `• 備份前有效訊息統計：${AppState.totalSavedMessages} 筆\n` +
+        `• 已封存原始檔案數：${exportedFilesCount} / ${rawFilesCount} 份\n` +
+        `• 日期總數：${dateIndexCount} 個\n` +
+        `• 照片數量：${photoRows.length} 張\n` +
+        `• 閱讀進度筆數：${progressEntries} 筆\n` +
+        `• 完整性檢查：已產生各卷 SHA-256 校驗碼\n` +
+        `• 檔案清單：\n${volumeReports.join("\n")}`
+      );
+    }
+
+    async function verifyBackupFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return null;
+
+      VaultState.running = true;
+      VaultState.cancelRequested = false;
+      const reports = [];
+      const verifiedBundles = [];
+
+      for (let i = 0; i < files.length; i++) {
+        if (VaultState.cancelRequested) {
+          VaultState.running = false;
+          setVaultProgress("已取消驗證", 0, "未修改任何本機資料。", false);
+          return null;
+        }
+        const f = files[i];
+        setVaultProgress("驗證備份", Math.round(((i + 0.5) / files.length) * 100), `檢查 ${f.name}...`, true);
+        await yieldToMainThread();
+
+        const text = await f.text();
+        const lines = text.split("\n").filter((l) => l.trim().length > 0);
+        if (lines.length < 2) {
+          reports.push(`✗ ${f.name}：格式不完整（缺少 manifest 或 payload）`);
+          continue;
+        }
+
+        let manifestObj;
+        try {
+          manifestObj = JSON.parse(lines[0]);
+        } catch (_) {
+          reports.push(`✗ ${f.name}：manifest JSON 解析失敗`);
+          continue;
+        }
+
+        const manifest = manifestObj?.manifest;
+        if (!manifest || manifest.format !== VAULT_FORMAT_VERSION) {
+          reports.push(`✗ ${f.name}：不支援的備份版本（${manifest?.format || "未知"}）`);
+          continue;
+        }
+
+        const bodyForHash = lines.slice(1).join("\n");
+        const actualHash = await computeSHA256(bodyForHash);
+        const expectedHash = manifest.integrity?.payloadSha256 || "";
+        const hashOk = expectedHash && actualHash === expectedHash;
+
+        const fileEntries = [];
+        let payloadBlock = { photos: [], progress: null, settings: null };
+        let parseOk = true;
+
+        for (let k = 1; k < lines.length; k++) {
+          try {
+            const obj = JSON.parse(lines[k]);
+            if (obj.type === "rawJsonFile") fileEntries.push(obj);
+            else if (obj.type === "vaultPayload") payloadBlock = obj;
+          } catch (_) {
+            parseOk = false;
+            break;
+          }
+        }
+
+        const valid = hashOk && parseOk;
+        reports.push(
+          `${valid ? "✓" : "✗"} ${f.name}（第 ${manifest.partIndex}/${manifest.totalParts} 卷）` +
+          `｜檔案 ${fileEntries.length} 份｜照片 ${(payloadBlock.photos || []).length} 張` +
+          `｜SHA-256 ${hashOk ? "相符" : "不符"}`
+        );
+
+        if (valid) {
+          verifiedBundles.push({ fileName: f.name, manifest, fileEntries, payloadBlock });
+        }
+      }
+
+      VaultState.running = false;
+      const allValid = verifiedBundles.length === files.length && files.length > 0;
+      setVaultProgress(
+        allValid ? "驗證通過" : "驗證未完全通過",
+        100,
+        `${verifiedBundles.length} / ${files.length} 卷通過完整性檢查`,
+        false
+      );
+      setVaultReport(
+        `【備份完整性驗證結果】\n` +
+        `• 結果：${allValid ? "備份完整（可安全還原）" : "發現損毀或不完整卷檔（已阻擋寫入）"}\n` +
+        reports.join("\n")
+      );
+
+      return allValid ? verifiedBundles : null;
+    }
+
+    async function restoreVerifiedBundles(bundles) {
+      if (!bundles || !bundles.length) return;
+      const confirmed = window.confirm(
+        `已通過 SHA-256 完整性驗證（共 ${bundles.length} 卷）。\n` +
+        `確定要將備份內容合併還原至目前 IndexedDB 嗎？\n` +
+        `（不會呼叫 deleteDatabase，也不會清除既有的閱讀進度或照片）`
+      );
+      if (!confirmed) {
+        setVaultReport("已取消還原，現有資料未受影響。");
+        return;
+      }
+
+      VaultState.running = true;
+      let restoredFiles = 0;
+      let restoredPhotos = 0;
+
+      try {
+        for (let bIdx = 0; bIdx < bundles.length; bIdx++) {
+          const bundle = bundles[bIdx];
+          const entries = bundle.fileEntries || [];
+
+          for (let i = 0; i < entries.length; i++) {
+            const e = entries[i];
+            if (e.contentHash && AppState.knownHashes.has(e.contentHash)) continue;
+            const rec = {
+              fileName: e.fileName,
+              fileSize: e.fileSize,
+              lastModified: e.lastModified || 0,
+              importedAt: e.importedAt || Date.now(),
+              rawJsonText: e.rawJsonText || "",
+              contentHash: e.contentHash || "",
+              messageCount: e.messageCount || 0,
+              earliestTimestampMs: e.earliestTimestampMs || 0,
+              latestTimestampMs: e.latestTimestampMs || 0,
+              dateCounts: e.dateCounts || {},
+              participants: e.participants || []
+            };
+            await saveSingleFileToDB(rec);
+            restoredFiles += 1;
+            const pct = Math.round(((bIdx + (i + 1) / Math.max(1, entries.length)) / bundles.length) * 80);
+            setVaultProgress("還原聊天檔案", pct, `已還原 ${restoredFiles} 份檔案...`, false);
+            await yieldToMainThread();
+          }
+
+          const photos = bundle.payloadBlock?.photos || [];
+          if (photos.length) {
+            const db = await openArchiveDB();
+            for (const p of photos) {
+              if (!p.base64) continue;
+              const blob = base64ToBlob(p.base64, p.mimeType || "image/jpeg");
+              await new Promise((resolve, reject) => {
+                const tx = db.transaction(DB_CONFIG.photosStore, "readwrite");
+                tx.objectStore(DB_CONFIG.photosStore).add({
+                  category: p.category || "shared",
+                  blob,
+                  order: p.order ?? Date.now()
+                });
+                tx.oncomplete = () => resolve();
+                tx.onerror = (e) => reject(e.target.error);
+              });
+              restoredPhotos += 1;
+            }
+            db.close();
+          }
+
+          const incomingProgress = bundle.payloadBlock?.progress;
+          if (incomingProgress && incomingProgress.progress && typeof incomingProgress.progress === "object") {
+            AppState.readingProgress.progress = {
+              ...incomingProgress.progress,
+              ...(AppState.readingProgress.progress || {})
+            };
+            if (!AppState.readingProgress.lastDate && incomingProgress.lastDate) {
+              AppState.readingProgress.lastDate = incomingProgress.lastDate;
+            }
+            persistReadingProgressToStorage();
+          }
+
+          const incomingPrefs = bundle.payloadBlock?.settings?.photoPrefs;
+          if (incomingPrefs && typeof incomingPrefs === "object") {
+            PhotoState.prefs = { ...incomingPrefs, ...PhotoState.prefs };
+            savePhotoPrefs();
+          }
+        }
+
+        setVaultProgress("重新建立索引", 92, "正在重新計算統計...", false);
+        AppState.dateMessagesCache.clear();
+        await restoreIndexFromIndexedDB();
+        await loadAllPhotosFromDB();
+        updateResumeUI();
+
+        VaultState.running = false;
+        setVaultProgress("還原完成", 100, "統計已重新驗證", false);
+        setVaultReport(
+          `【還原完成報告】\n` +
+          `• 新增還原檔案數：${restoredFiles} 份\n` +
+          `• 新增還原照片數：${restoredPhotos} 張\n` +
+          `• 目前有效訊息統計：${AppState.totalSavedMessages} 筆\n` +
+          `• 目前日期總數：${Object.keys(AppState.dateCounts).length} 個`
+        );
+      } catch (err) {
+        VaultState.running = false;
+        setVaultProgress("還原中斷", 0, err?.message || "還原過程發生錯誤", false);
+        setVaultReport(`還原失敗（已盡可能保留既有資料）：${err?.message || "未知錯誤"}`);
+      }
+    }
+
+    function bindV17Events() {
+      VaultDOM.btnBackup.addEventListener("click", runVaultBackup);
+      VaultDOM.btnStats.addEventListener("click", showVaultStats);
+      VaultDOM.btnExit.addEventListener("click", logoutToPasscode);
+      VaultDOM.btnCancel.addEventListener("click", () => {
+        VaultState.cancelRequested = true;
+        VaultDOM.btnCancel.disabled = true;
+      });
+
+      VaultDOM.btnVerify.addEventListener("click", () => {
+        VaultState.pendingMode = "verify";
+        VaultDOM.fileInput.click();
+      });
+      VaultDOM.btnRestore.addEventListener("click", () => {
+        VaultState.pendingMode = "restore";
+        VaultDOM.fileInput.click();
+      });
+
+      VaultDOM.fileInput.addEventListener("change", async (e) => {
+        const files = e.target.files;
+        if (!files || !files.length) return;
+        const verified = await verifyBackupFiles(files);
+        if (verified && VaultState.pendingMode === "restore") {
+          await restoreVerifiedBundles(verified);
+        }
+        VaultDOM.fileInput.value = "";
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", bindV17Events);
+  </script>
+</body>
+</html>
